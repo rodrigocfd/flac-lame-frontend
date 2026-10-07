@@ -1,0 +1,43 @@
+{
+	"configurations": [
+		{
+			"name": "Win32",
+			"includePath": [
+				"${workspaceFolder}/src"
+			],
+			"defines": [
+				"_DEBUG",
+				"UNICODE",
+				"_UNICODE"
+			],
+			"compilerArgs": [
+				"/diagnostics:column",
+				"/EHs-",
+				"/GA",
+				"/GS",
+				"/MP",
+				"/permissive-",
+				"/sdl",
+				"/std:c++20",
+				"/W4",
+				"/we4172",
+				"/we4715",
+				"/Zc:forScope",
+				"/Zc:wchar_t",
+
+				"/FC",
+				"/MDd",
+				"/Od",
+				"/ZI"
+			],
+			"compilerPath": "cl.exe",
+			"cppStandard": "c++20",
+			"cStandard": "c17",
+			"intelliSenseMode": "windows-msvc-x64",
+			"browse": {
+				"limitSymbolsToIncludedHeaders": true
+			}
+		}
+	],
+	"version": 4
+}

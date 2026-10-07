@@ -1,0 +1,18 @@
+{
+	"version": "2.0.0",
+	"configurations": [
+		{
+			"name": "MSBuild run & debug",
+			"type": "cppvsdbg",
+			"request": "launch",
+			"program": "${workspaceFolder}\\x64_Debug\\${workspaceFolderBasename}.exe",
+			"args": [],
+			"visualizerFile": "${workspaceFolder}/src/lib/lib.natvis",
+			"stopAtEntry": false,
+			"cwd": "${workspaceFolder}",
+			"environment": [],
+			"console": "integratedTerminal",
+			"preLaunchTask": "MSBuild debug x64"
+		}
+	]
+}

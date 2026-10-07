@@ -1,149 +1,161 @@
-#include "dlg_main.h"
-
-bool DlgMain::on_drag_files(const std::vector<std::wstring> &files) const {
-	for (auto &&file : files) {
-		if (wd::file::is_dir(file)) {
-			for (auto &&subFile : wd::DirList{file}) { // go only 1 level deep
-				if (wd::StrView{subFile}.ends_with_i({L".mp3", L".flac", L".wav"}))
-					return true;
-			}
-		} else {
-			if (wd::StrView{file}.ends_with_i({L".mp3", L".flac", L".wav"}))
-				return true;
-		}
-	}
-	return false;
-}
-
-void DlgMain::on_drop_files(const std::vector<std::wstring> &files) const {
-	for (auto &&file : files) {
-		if (wd::file::is_dir(file)) {
-			for (auto &&subFile : wd::DirList{file}) { // go only 1 level deep
-				if (wd::StrView{subFile}.ends_with_i({L".mp3", L".flac", L".wav"}))
-					add_file_to_list(subFile);
-			}
-		} else {
-			if (wd::StrView{file}.ends_with_i({L".mp3", L".flac", L".wav"}))
-				add_file_to_list(file);
-		}
-	}
-	update_file_count();
-	actual_sort_list_files();
-}
+﻿#include "dlg_main.hpp"
+namespace str = lib::str;
+namespace ui = lib::ui;
+using lib::IniFile;
+using lib::Opt;
+using lib::Pair;
+using lib::Res;
+using lib::Str;
+using lib::StrVw;
+using lib::Vec;
 
 void DlgMain::set_initial_number_of_threads() const {
 	SYSTEM_INFO si{};
 	GetSystemInfo(&si);
 
-	cmbNumThreads.item_add(std::to_wstring(1)); // minimum 1
-	for (DWORD i = 2; i <= si.dwNumberOfProcessors; i += 2)
-		cmbNumThreads.item_add(std::to_wstring(i));
+	_cmbNumThreads.item_add(str::parse(1)); // minimum 1
+	for (size_t i = 2; i <= si.dwNumberOfProcessors; i += 2)
+		_cmbNumThreads.item_add(str::parse(i));
 
-	cmbNumThreads.item(-1).select();
+	_cmbNumThreads.item_last().select();
 }
 
-std::optional<wd::IniFile> DlgMain::try_load_ini() const {
-	const std::wstring iniPath = wd::file::exe_dir() + L"\\flac-lame-frontend.ini";
-	wd::IniFile iniFile{};
-	try {
-		iniFile.load(iniPath);
-	} catch (const wd::WinErr &e) {
-		wd::sys_dlg::msg_err(this, L"Load INI failed", L"Failed to load:\n" + iniPath, e);
-		return std::nullopt;
+Opt<Pair<IniFile, Str>> DlgMain::try_load_ini() const {
+	Str iniPath = lib::file::exe_dir() + L"\\flac-lame-frontend.ini";
+	IniFile ini{};
+	if (Res<void> res = ini.load(iniPath); !res) [[unlikely]] {
+		ui::msg_err(this, L"INI loading failed", L"INI loading failed:\n" + iniPath + L"\n" + res.err_ref());
+		return lib::make_opt<Pair<IniFile, Str>>();
 	}
-	return std::optional{iniFile};
+	return lib::make_opt<Pair<IniFile, Str>>(move(ini), move(iniPath));
 }
 
-bool DlgMain::load_ini_settings() const {
-	std::optional<wd::IniFile> iniFile = try_load_ini();
-	if (!iniFile.has_value()) [[unlikely]] {
+bool DlgMain::update_ui_with_ini() const {
+	Opt<Pair<IniFile, Str>> optIni = try_load_ini();
+	if (!optIni) [[unlikely]] {
 		return false;
 	}
+	const IniFile ini = lib::move(optIni.val_ref().a);
+	const Str iniPath = lib::move(optIni.val_ref().b);
 
-	wd::IniFile::Section *pUiSettings = iniFile->get(L"UiSettings");
+	StrVw sectionName{L"UiSettings"};
+	const IniFile::Section *pUiSettings = ini.section_ptr(sectionName);
 	if (!pUiSettings) [[unlikely]] {
-		wd::sys_dlg::msg_err(this, L"Load INI failed", L"Invalid INI file content.");
+		ui::msg_err(this, L"INI loading failed",
+			L"INI loading failed:\n" + iniPath + L"\nSection \"" + sectionName + L"\" not found.");
 		return false;
 	}
 
-	UINT idxTarget  = pUiSettings->read_uint(L"target");
-	UINT idxMp3Enc  = pUiSettings->read_uint(L"mp3enc");
-	UINT idxCbr     = pUiSettings->read_uint(L"cbr");
-	UINT idxVbr     = pUiSettings->read_uint(L"vbr");
-	UINT idxFlacLvl = pUiSettings->read_uint(L"flaclvl");
-	UINT bDelOrig   = pUiSettings->read_uint(L"delorig");
+	UINT idxTarget  = pUiSettings->val_ptr(L"target")->to_uint();
+	UINT idxMp3Enc  = pUiSettings->val_ptr(L"mp3enc")->to_uint();
+	UINT idxCbr     = pUiSettings->val_ptr(L"cbr")->to_uint();
+	UINT idxVbr     = pUiSettings->val_ptr(L"vbr")->to_uint();
+	UINT idxFlacLvl = pUiSettings->val_ptr(L"flaclvl")->to_uint();
+	UINT bDelOrig   = pUiSettings->val_ptr(L"delorig")->to_uint();
 
-	cmbCbr.item(idxCbr).select();
-	cmbVbr.item(idxVbr).select();
-	cmbFlac.item(idxFlacLvl).select();
+	_cmbCbr.item(idxCbr).select();
+	_cmbVbr.item(idxVbr).select();
+	_cmbFlac.item(idxFlacLvl).select();
 
 	switch (idxMp3Enc) {
-		case 0: radCbr.set_check_and_trigger(true); break;
-		case 1: radVbr.set_check_and_trigger(true);
+		case 0: _radCbr.set_check_and_trigger(true); break;
+		case 1: _radVbr.set_check_and_trigger(true);
 	}
 	switch (idxTarget) {
-		case 0: radMp3.set_check_and_trigger(true); break;
-		case 1: radFlac.set_check_and_trigger(true); break;
-		case 2: radWav.set_check_and_trigger(true);
+		case 0: _radMp3.set_check_and_trigger(true); break;
+		case 1: _radFlac.set_check_and_trigger(true); break;
+		case 2: _radWav.set_check_and_trigger(true);
 	}
 
-	chkDelSrc.set_check(bDelOrig);
+	_chkDelSrc.set_check(bDelOrig);
 	return true;
 }
 
-void DlgMain::save_ini_settings() const {
-	std::optional<wd::IniFile> iniFile = try_load_ini();
-	if (!iniFile.has_value()) [[unlikely]] {
+void DlgMain::save_ui_to_ini() const {
+	Opt<Pair<IniFile, Str>> optIni = try_load_ini();
+	if (!optIni) [[unlikely]] {
+		return;
+	}
+	IniFile ini = lib::move(optIni.val_ref().a);
+	const Str iniPath = lib::move(optIni.val_ref().b);
+
+	StrVw sectionName{L"UiSettings"};
+	IniFile::Section *pUiSettings = ini.section_ptr(sectionName);
+	if (!pUiSettings) [[unlikely]] {
+		ui::msg_err(this, L"INI saving failed",
+			L"INI saving failed:\n" + iniPath + L"\nSection \"" + sectionName + L"\" not found.");
 		return;
 	}
 
-	wd::IniFile::Section *pUiSettings = iniFile->get(L"UiSettings");
-
 	UINT idxTarget = 0;
-	if (radFlac.is_checked()) idxTarget = 1;
-		else if (radWav.is_checked()) idxTarget = 2;
-	pUiSettings->write(L"target", idxTarget);
+	if (_radFlac.is_checked()) idxTarget = 1;
+		else if (_radWav.is_checked()) idxTarget = 2;
+	*pUiSettings->val_ptr(L"target") = move(str::parse(idxTarget));
 
 	UINT idxMp3Enc = 0;
-	if (radVbr.is_checked()) idxMp3Enc = 1;
-	pUiSettings->write(L"mp3enc", idxMp3Enc);
+	if (_radVbr.is_checked()) idxMp3Enc = 1;
+	*pUiSettings->val_ptr(L"mp3enc") = move(str::parse(idxMp3Enc));
 
-	pUiSettings->write(L"cbr", cmbCbr.item_selected().index());
-	pUiSettings->write(L"vbr", cmbVbr.item_selected().index());
-	pUiSettings->write(L"flaclvl", cmbFlac.item_selected().index());
-	pUiSettings->write(L"delorig", chkDelSrc.is_checked() ? 1 : 0);
+	*pUiSettings->val_ptr(L"cbr") = move(str::parse(_cmbCbr.item_selected().index()));
+	*pUiSettings->val_ptr(L"vbr") = move(str::parse(_cmbVbr.item_selected().index()));
+	*pUiSettings->val_ptr(L"flaclvl") = move(str::parse(_cmbFlac.item_selected().index()));
+	*pUiSettings->val_ptr(L"delorig") = move(str::parse(_chkDelSrc.is_checked() ? 1 : 0));
 
-	iniFile->save();
+	if (Res<void> res = ini.save(); !res) [[unlikely]] {
+		ui::msg_err(this, L"INI saving failed", L"INI saving failed:\n" + iniPath + L"\n" + res.err_ref());
+	}
 }
 
 void DlgMain::menu_open_files() const {
-	const std::vector<std::wstring> files = wd::sys_dlg::file_open_multi(this, {
-		{L"MP3, FLAC and WAV files", L"*.mp3;*.flac;*.wav"},
-		{L"MP3 files", L"*.mp3"},
-		{L"FLAC files", L"*.flac"},
-		{L"WAV files", L"*.wav"},
-		{L"All files", L"*.*"},
-	});
-	if (!files.empty()) {
+	const Vec<Str> files = ui::file_open_multi(this,
+		L"MP3, FLAC and WAV files|*.mp3;*.flac;*.wav|"
+		L"MP3 files |*.mp3 |"
+		L"FLAC files|*.flac|"
+		L"WAV files |*.wav |"
+		L"All files |*.*"
+	);
+	if (!files.is_empty()) {
 		for (auto &&filePath : files)
 			add_file_to_list(filePath);
 		update_file_count();
-		actual_sort_list_files();
+		sort_list_files();
 	}
 }
 
 void DlgMain::menu_rem_selected() const {
-	lstFiles.item_del_selected();
+	_lstFiles.item_del_selected();
 	update_file_count();
 }
 
+void DlgMain::btn_dest() {
+	const Str newFolder = ui::folder_open(this);
+	if (!newFolder.is_empty())
+		_txtDest.set_text(newFolder);
+}
+
+void DlgMain::rad_click() const {
+	enable_ctrls(_radMp3.is_checked(), {id::RAD_CBR, id::CMB_CBR, id::RAD_VBR, id::CMB_VBR});
+	enable_ctrls(_radFlac.is_checked(), {id::LBL_LEVEL, id::CMB_FLAC});
+	enable_ctrls(_radMp3.is_checked() && _radCbr.is_checked(), {id::CMB_CBR});
+	enable_ctrls(_radMp3.is_checked() && _radVbr.is_checked(), {id::CMB_VBR});
+}
+
+void DlgMain::btn_run() {
+	Opt<DlgRun::Opts> opts = build_run_opts();
+	if (!opts) [[unlikely]] {
+		return;
+	}
+
+	DlgRun dlgRun{opts.val_move()};
+	ui::run_modal_dialog(this, dlgRun);
+}
+
 void DlgMain::lst_delete_item(const NMLISTVIEW &nmlv) const {
-	ItemInfo *pInfo = lstFiles.item(nmlv.iItem).data<ItemInfo*>();
-	delete pInfo;
+	lib::Ptr<ItemInfo> pInfo{_lstFiles.item(nmlv.iItem).data<ItemInfo*>()}; // free
 }
 
 void DlgMain::lst_header_click(const NMHEADERW &nmh) {
-	using Lv = wd::ListView;
+	using Lv = ui::ListView;
 	if (int newCol = nmh.iItem; newCol == _lstFilesSort.col) {
 		_lstFilesSort.asc = (_lstFilesSort.asc == Lv::Sort::asc_i)
 			? Lv::Sort::desc_i
@@ -152,45 +164,20 @@ void DlgMain::lst_header_click(const NMHEADERW &nmh) {
 		_lstFilesSort.col = newCol;
 		_lstFilesSort.asc = Lv::Sort::asc_i;
 	}
-	actual_sort_list_files();
+	sort_list_files();
 }
 
-void DlgMain::btn_dest() {
-	const std::wstring newFolder = wd::sys_dlg::folder_open(this, nullptr);
-	if (!newFolder.empty())
-		txtDest.set_text(newFolder);
-}
-
-void DlgMain::rad_click() const {
-	wd::enable_many(this, radMp3.is_checked(), {RAD_CBR, CMB_CBR, RAD_VBR, CMB_VBR});
-	wd::enable_many(this, radFlac.is_checked(), {LBL_LEVEL, CMB_FLAC});
-	wd::enable_many(this, radMp3.is_checked() && radCbr.is_checked(), {CMB_CBR});
-	wd::enable_many(this, radMp3.is_checked() && radVbr.is_checked(), {CMB_VBR});
-}
-
-void DlgMain::btn_run() {
-	std::optional<DlgRun::Opts> opts = build_run_opts();
-	if (!opts.has_value()) [[unlikely]] {
+void DlgMain::add_file_to_list(StrVw filePath) const {
+	Res<size_t> resSzBytes = lib::file::size(filePath);
+	if (!resSzBytes) [[unlikely]] {
+		ui::msg_err(this, L"Loading failed", L"Failed to read size of:\n" + filePath + L"\n" + resSzBytes.err_ref());
 		return;
 	}
+	const Str strBytes = str::fmt_bytes(resSzBytes.ok_ref());
 
-	DlgRun dlg{std::move(opts.value())};
-	wd::run_modal_dialog(this, dlg);
-}
-
-void DlgMain::add_file_to_list(wd::StrView filePath) const {
-	size_t szBytes = 0;
-	try {
-		szBytes = wd::file::size(filePath);
-	} catch (const wd::WinErr &e) {
-		wd::sys_dlg::msg_err(this, L"Load failed", L"Failed to read size of:\n" + filePath, e);
-		return;
-	}
-	const std::wstring strBytes = wd::str::fmt_bytes(szBytes);
-
-	if (wd::ListView::Item item = lstFiles.item_find(filePath, 0); item.valid()) { // item already present
+	if (ui::ListView::Item item = _lstFiles.item_find(filePath, 0); item.is_valid()) { // item already present
 		item.set_text(1, strBytes);
-		item.data<ItemInfo*>()->size = szBytes;
+		item.data<ItemInfo*>()->size = resSzBytes.ok_ref();
 	} else {
 		int ico = -1;
 		if (filePath.ends_with_i(L".mp3")) ico = 0;
@@ -198,85 +185,96 @@ void DlgMain::add_file_to_list(wd::StrView filePath) const {
 			else if (filePath.ends_with_i(L".wav")) ico = 2;
 			else return; // don't add invalid file; should never happen
 
-		wd::ListView::Item newItem = lstFiles.item_add({filePath, strBytes}, ico);
-		const ItemInfo *pNewInfo = new ItemInfo{szBytes};
-		newItem.set_data(pNewInfo); // deleted in LVN_DELETEITEM
+		ui::ListView::Item newItem = _lstFiles.item_add(filePath, ico);
+		newItem.set_text(1, strBytes);
+		lib::Ptr<ItemInfo> pInfo = lib::make_ptr<ItemInfo>(resSzBytes.ok_ref());
+		newItem.set_data(pInfo.leak()); // will be freed in LVN_DELETEITEM
 	}
 }
 
 void DlgMain::update_file_count() const {
-	if (size_t numFiles = lstFiles.item_count(); numFiles) {
-		btnRun.set_text(wd::str::fmt(L"&Run (%u)", numFiles)).enable(true);
-		lstFiles.col(0).set_width_to_fill();
+	if (size_t numFiles = _lstFiles.item_count(); numFiles) {
+		_btnRun.set_text(str::fmt(L"&Run (%u)", numFiles)).enable(true);
+		_lstFiles.col(0).set_width_to_fill();
 	} else {
-		btnRun.set_text(L"&Run").enable(false);
+		_btnRun.set_text(L"&Run").enable(false);
 	}
 }
 
-void DlgMain::actual_sort_list_files() const {
+void DlgMain::sort_list_files() const {
 	if (_lstFilesSort.col == 0) {
-		lstFiles.sort({_lstFilesSort.col, _lstFilesSort.asc});
-	} else {	
-		using Lv = wd::ListView;
+		_lstFiles.sort({{_lstFilesSort.col, _lstFilesSort.asc}});
+	} else {
+		using Lv = ui::ListView;
 		bool isAsc = _lstFilesSort.asc == Lv::Sort::asc_i;
-		lstFiles.sort([isAsc](Lv::Item a, Lv::Item b) -> int {
+		_lstFiles.sort([isAsc](Lv::Item a, Lv::Item b) -> int {
 			ItemInfo *pInfoA = a.data<ItemInfo*>();
 			ItemInfo *pInfoB = b.data<ItemInfo*>();
 			return isAsc
 				? static_cast<int>(pInfoA->size) - static_cast<int>(pInfoB->size)
 				: static_cast<int>(pInfoB->size) - static_cast<int>(pInfoA->size);
 		});
-		lstFiles.col(0).set_arrow(Lv::Arrow::none);
-		lstFiles.col(1).set_arrow(isAsc ? Lv::Arrow::asc : Lv::Arrow::desc);
+		_lstFiles.col(0).set_arrow(Lv::Arrow::none);
+		_lstFiles.col(1).set_arrow(isAsc ? Lv::Arrow::asc : Lv::Arrow::desc);
 	}
 }
 
-std::optional<DlgRun::Opts> DlgMain::build_run_opts() const {
-	std::optional<wd::IniFile> iniFile = try_load_ini();
-	if (!iniFile.has_value()) [[unlikely]] {
-		return std::nullopt;
+Opt<DlgRun::Opts> DlgMain::build_run_opts() const {
+	Opt<Pair<IniFile, Str>> optIni = try_load_ini();
+	if (!optIni) [[unlikely]] {
+		return lib::make_none<DlgRun::Opts>();
+	}
+	const IniFile ini = lib::move(optIni.val_ref().a);
+	const Str iniPath = lib::move(optIni.val_ref().b);
+
+	StrVw sectionName{L"Tools"};
+	const IniFile::Section *pTools = ini.section_ptr(sectionName);
+	if (!pTools) [[unlikely]] {
+		ui::msg_err(this, L"INI loading failed",
+			L"INI loading failed:\n" + iniPath + L"\nSection \"" + sectionName + L"\" not found.");
+		return lib::make_none<DlgRun::Opts>();
 	}
 
-	const wd::IniFile::Section *pTools = iniFile->get(L"Tools");
-	std::wstring lamePath = pTools->read_str(L"lame");
-	std::wstring flacPath = pTools->read_str(L"flac");
+	const Str *pLamePath = pTools->val_ptr(L"lame");
+	const Str *pFlacPath = pTools->val_ptr(L"flac");
+	const Vec<Str> files = _lstFiles.col(0).texts();
 
-	std::vector<std::wstring> files = lstFiles.col(0).texts();
-
-	std::wstring destFolder = txtDest.text();
-	wd::str::trim_spaces(destFolder);
-	if (!destFolder.empty() && !wd::file::exists(destFolder)) [[unlikely]] {
-		wd::sys_dlg::msg_err(this, L"Invalid directory", wd::str::fmt(L"Destination directory doesn't exist:\n%s", destFolder));
-		txtDest.focus();
-		return std::nullopt;
+	Str destFolder = _txtDest.text();
+	destFolder.trim_spaces();
+	if (!destFolder.is_empty() && !lib::file::exists(destFolder)) [[unlikely]] {
+		ui::msg_err(this, L"Invalid directory", L"Invalid destination directory:\n" + destFolder);
+		_txtDest.focus();
+		return lib::make_none<DlgRun::Opts>();
 	}
 
 	DlgRun::Target target = DlgRun::Target::wav;
-	const bool delSrc = chkDelSrc.is_checked();
-	const bool isVbr = radVbr.is_checked();
-	std::wstring quality{};
-	if (radMp3.is_checked()) {
+	const bool delSrc = _chkDelSrc.is_checked();
+	const bool isVbr = _radVbr.is_checked();
+	Str quality{};
+	if (_radMp3.is_checked()) {
 		target = DlgRun::Target::mp3;
-		quality = isVbr ? cmbVbr.text() : cmbCbr.text();
-		quality.resize(quality.find_first_of(L' ')); // first characters of chosen option are the quality setting itself
-	} else if (radFlac.is_checked()) {
+		quality = isVbr ? _cmbVbr.text() : _cmbCbr.text();
+		quality.truncate(quality.find(' ')); // first characters of chosen option are the quality setting itself
+	} else if (_radFlac.is_checked()) {
 		target = DlgRun::Target::flac;
-		quality = cmbFlac.text(); // text is quality setting itself
+		quality = _cmbFlac.text(); // text is quality setting itself
 	}
 
-	const size_t maxThreads = static_cast<size_t>(std::stoull(cmbNumThreads.text()));
+	const size_t maxThreads = _cmbNumThreads.text().to_sizet();
 	const size_t numFiles = files.size();
 
 	DlgRun::Opts opts{
-		.lamePath = std::move(lamePath),
-		.flacPath = std::move(flacPath),
-		.files = std::move(files),
-		.destFolder = destFolder.empty() ? std::nullopt : std::optional{std::move(destFolder)},
+		.lamePath = *pLamePath,
+		.flacPath = *pFlacPath,
+		.files = lib::move(files),
+		.destFolder = destFolder.is_empty()
+			? lib::make_none<Str>()
+			: lib::make_opt<Str>(lib::move(destFolder)),
 		.target = target,
 		.delSrc = delSrc,
 		.isVbr = isVbr,
-		.quality = std::move(quality),
-		.numThreads = std::min(maxThreads, numFiles),
+		.quality = lib::move(quality),
+		.numThreads = lib::min(maxThreads, numFiles),
 	};
-	return std::optional{std::move(opts)};
+	return lib::make_opt<DlgRun::Opts>(lib::move(opts));
 }
