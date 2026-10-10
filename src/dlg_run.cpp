@@ -31,11 +31,7 @@ void DlgRun::on_close() {
 }
 
 void DlgRun::next_file_async() {
-	size_t idxCurFile = 0;
-	{
-		lib::Mutex::Lock lock{_mutex};
-		idxCurFile = _idxNextFile++;
-	}
+	size_t idxCurFile = _idxNextFile++;
 	if (idxCurFile >= _opts.files.size()) // no more files to process
 		return;
 
@@ -52,11 +48,7 @@ void DlgRun::next_file_async() {
 		convert::to_wav(_opts.lamePath, _opts.flacPath, file, vwDestFolder, _opts.delSrc);
 	}
 
-	size_t numFilesDoneNow = 0;
-	{
-		lib::Mutex::Lock lock{_mutex};
-		numFilesDoneNow = ++_numFilesDone;
-	}
+	size_t numFilesDoneNow = ++_numFilesDone;
 	if (numFilesDoneNow == _opts.files.size()) { // we're done
 		ui_thread([this]() -> void {
 			visual_progress(_opts.files.size());

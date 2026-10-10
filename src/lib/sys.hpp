@@ -18,6 +18,28 @@ namespace lib {
 		LARGE_INTEGER _freq, _t0;
 	};
 
+	/// Manages a size_t to perform atomic operations.
+	class AtomicSizet final {
+	public:
+		explicit constexpr AtomicSizet(size_t initial = 0) : _val{static_cast<decltype(_val)>(initial)} { }
+
+		AtomicSizet(const AtomicSizet&) = delete;
+		AtomicSizet& operator=(const AtomicSizet&) = delete; // non-copyable
+
+		size_t operator++();
+		size_t operator++(int);
+		size_t operator--();
+		size_t operator--(int);
+		size_t read() const;
+		void write(size_t val);
+	private:
+	#ifdef _WIN64
+		volatile LONG64 _val;
+	#else
+		volatile LONG _val;
+	#endif
+	};
+
 	/// Synchronizes shared data among multiple threads.
 	class Mutex final {
 	public:

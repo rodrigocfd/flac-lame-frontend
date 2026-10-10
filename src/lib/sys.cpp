@@ -68,6 +68,57 @@ Str StopWatch::ellapsed_fmt() const {
 }
 
 
+size_t AtomicSizet::operator++() {
+#ifdef _WIN64
+	return static_cast<size_t>(InterlockedIncrement64(&_val));
+#else
+	return static_cast<size_t>(InterlockedIncrement(&_val));
+#endif
+}
+
+size_t AtomicSizet::operator++(int) {
+#ifdef _WIN64
+	return static_cast<size_t>(InterlockedIncrement64(&_val) - 1);
+#else
+	return static_cast<size_t>(InterlockedIncrement(&_val) - 1);
+#endif
+}
+
+size_t AtomicSizet::operator--() {
+#ifdef _WIN64
+	return static_cast<size_t>(InterlockedDecrement64(&_val));
+#else
+	return static_cast<size_t>(InterlockedDecrement(&_val));
+#endif
+}
+
+size_t AtomicSizet::operator--(int) {
+#ifdef _WIN64
+	return static_cast<size_t>(InterlockedDecrement64(&_val) + 1);
+#else
+	return static_cast<size_t>(InterlockedDecrement(&_val) + 1);
+#endif
+}
+
+size_t AtomicSizet::read() const {
+#ifdef _WIN64
+	return static_cast<size_t>(
+		InterlockedCompareExchange64(const_cast<volatile LONG64*>(&_val), 0, 0));
+#else
+	return static_cast<size_t>(
+		InterlockedCompareExchange(const_cast<volatile LONG*>(&_val), 0, 0));
+#endif
+}
+
+void AtomicSizet::write(size_t val) {
+#ifdef _WIN64
+	InterlockedExchange64(&_val, static_cast<LONG64>(val));
+#else
+	InterlockedExchange(&_val, static_cast<LONG>(val));
+#endif
+}
+
+
 Lambda::~Lambda() {
 	if (_pFun) {
 		_destroy(_pFun);

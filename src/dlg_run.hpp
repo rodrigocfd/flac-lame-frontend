@@ -20,7 +20,7 @@ public:
 
 	explicit DlgRun(Opts &&opts) :
 		BaseDialog{id::DLG_RUN}, _opts{lib::move(opts)}, _taskbar{},
-			_mutex{}, _idxNextFile{0}, _numFilesDone{0}, _watch{} { }
+			_idxNextFile{0}, _numFilesDone{0}, _watch{} { }
 
 private:
 	bool on_init_dialog() override;
@@ -34,7 +34,6 @@ private:
 
 	Opts _opts;
 	lib::ComPtr<ITaskbarList3> _taskbar;
-	lib::Mutex _mutex;
-	size_t _idxNextFile, _numFilesDone;
+	lib::AtomicSizet _idxNextFile, _numFilesDone;
 	lib::StopWatch _watch;
 };

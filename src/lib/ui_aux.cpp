@@ -326,12 +326,12 @@ HRESULT STDMETHODCALLTYPE DropTarget::Impl::QueryInterface(REFIID riid, void **p
 }
 
 ULONG STDMETHODCALLTYPE DropTarget::Impl::AddRef() {
-	return InterlockedIncrement(&refCount);
+	return static_cast<ULONG>(++refCount);
 }
 
 ULONG STDMETHODCALLTYPE DropTarget::Impl::Release() {
-	const ULONG c = InterlockedDecrement(&refCount);
-	if (!refCount)
+	const ULONG c = static_cast<ULONG>(--refCount);
+	if (!c)
 		delete this;
 	return c;
 }
