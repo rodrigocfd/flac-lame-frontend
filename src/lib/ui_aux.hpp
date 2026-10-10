@@ -101,7 +101,7 @@ namespace lib::ui {
 			HRESULT STDMETHODCALLTYPE DragLeave() override { return S_OK; }
 			HRESULT STDMETHODCALLTYPE Drop(IDataObject *pDataObj, DWORD grfKeyState, POINTL pt, DWORD *pdwEffect) override;
 
-			LONG refCount = 1;
+			volatile LONG refCount = 1;
 			HWND hWndTarget = nullptr;
 			bool proceedDrop = false;
 			Vec<Str> filesCache{};
