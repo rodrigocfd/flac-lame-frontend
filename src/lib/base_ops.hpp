@@ -218,7 +218,7 @@ namespace lib {
 		template<typename A, typename B, typename ...Args>
 		[[nodiscard]] lib::Var2<A, B> make_2a(Args &&...args) {
 			lib::Var2<A, B> var{};
-			new (&var._a) A{fwd<Args>(args)...};
+			new (&var._a) A(fwd<Args>(args)...);
 			var._cur = 0;
 			return var;
 		}
@@ -226,7 +226,7 @@ namespace lib {
 		template<typename A, typename B, typename ...Args>
 		[[nodiscard]] lib::Var2<A, B> make_2b(Args &&...args) {
 			lib::Var2<A, B> var{};
-			new (&var._b) B{fwd<Args>(args)...};
+			new (&var._b) B(fwd<Args>(args)...);
 			var._cur = 1;
 			return var;
 		}
@@ -235,7 +235,7 @@ namespace lib {
 		template<typename A, typename B, typename C, typename ...Args>
 		[[nodiscard]] lib::Var3<A, B, C> make_3a(Args &&...args) {
 			lib::Var3<A, B, C> var{};
-			new (&var._a) A{fwd<Args>(args)...};
+			new (&var._a) A(fwd<Args>(args)...);
 			var._cur = 0;
 			return var;
 		}
@@ -243,7 +243,7 @@ namespace lib {
 		template<typename A, typename B, typename C, typename ...Args>
 		[[nodiscard]] lib::Var3<A, B, C> make_3b(Args &&...args) {
 			lib::Var3<A, B, C> var{};
-			new (&var._b) B{fwd<Args>(args)...};
+			new (&var._b) B(fwd<Args>(args)...);
 			var._cur = 1;
 			return var;
 		}
@@ -251,7 +251,7 @@ namespace lib {
 		template<typename A, typename B, typename C, typename ...Args>
 		[[nodiscard]] lib::Var3<A, B, C> make_3c(Args &&...args) {
 			lib::Var3<A, B, C> var{};
-			new (&var._c) C{fwd<Args>(args)...};
+			new (&var._c) C(fwd<Args>(args)...);
 			var._cur = 2;
 			return var;
 		}

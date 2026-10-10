@@ -84,7 +84,7 @@ Res<size_t> File::size() const {
 	if (!GetFileSizeEx(_hFile, &sz)) [[unlikely]] {
 		return make_err<size_t>(str::fmt_err(GetLastError(), true));
 	}
-	return make_ok<size_t>(static_cast<size_t>(sz.QuadPart));
+	return make_ok<size_t>(sz.QuadPart);
 }
 
 Res<FILETIME> File::time_created() const {
