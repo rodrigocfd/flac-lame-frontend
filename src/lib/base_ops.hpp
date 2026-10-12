@@ -7,13 +7,22 @@
 #include <Windows.h>
 
 namespace _lib_internal {
-	template<typename T> struct remove_ref        { using type = T; };
-	template<typename T> struct remove_ref<T&>    { using type = T; };
-	template<typename T> struct remove_ref<T&&>   { using type = T; };
-	template<typename T> struct is_lvalue_ref     { static constexpr bool value = false; };
-	template<typename T> struct is_lvalue_ref<T&> { static constexpr bool value = true; };
-	template<typename T> struct is_ptr            { static constexpr bool value = false; };
-	template<typename T> struct is_ptr<T*>        { static constexpr bool value = true; };
+	template<typename T> struct RemoveRef       { using type = T; };
+	template<typename T> struct RemoveRef<T&>   { using type = T; };
+	template<typename T> struct RemoveRef<T&&>  { using type = T; };
+	template<typename T> struct IsLvalueRef     { static constexpr bool value = false; };
+	template<typename T> struct IsLvalueRef<T&> { static constexpr bool value = true; };
+	template<typename T> struct IsPtr           { static constexpr bool value = false; };
+	template<typename T> struct IsPtr<T*>       { static constexpr bool value = true; };
+
+	template<typename Base, typename Derived>
+	struct IsBase {
+	private:
+		static constexpr char test(const Base*);
+		static constexpr int  test(...);
+	public:
+		static constexpr bool value = sizeof(test(static_cast<Derived*>(nullptr))) == sizeof(char);
+	};
 }
 
 namespace lib {
@@ -27,30 +36,37 @@ namespace lib {
 
 	/// Forwards lvalues as either lvalues or as rvalues, depending on T.
 	template<typename T>
-	[[nodiscard]] constexpr T&& fwd(typename _lib_internal::remove_ref<T>::type &t) {
+	[[nodiscard]] constexpr T&& fwd(typename _lib_internal::RemoveRef<T>::type &t) {
 		return static_cast<T&&>(t);
 	}
 
 	/// Forwards lvalues as either lvalues or as rvalues, depending on T.
 	template<typename T>
-	[[nodiscard]] constexpr T&& fwd(typename _lib_internal::remove_ref<T>::type &&t) {
-		static_assert(!_lib_internal::is_lvalue_ref<T>::value, "Cannot forward rvalue as lvalue.");
+	[[nodiscard]] constexpr T&& fwd(typename _lib_internal::RemoveRef<T>::type &&t) {
+		static_assert(!_lib_internal::IsLvalueRef<T>::value, "Cannot forward rvalue as lvalue.");
 		return static_cast<T&&>(t);
 	}
 
+	/// Returns true if Base is a base class of Derived.
+	template<typename Base, typename Derived>
+	inline constexpr bool is_base = _lib_internal::IsBase<Base, Derived>::value;
+
 	/// Returns true if T is a pointer to object or function.
-	template<typename T> inline constexpr bool is_ptr = _lib_internal::is_ptr<T>::value;
+	template<typename T>
+	inline constexpr bool is_ptr = _lib_internal::IsPtr<T>::value;
 
 	/// Returns the greater of the given values.
-	template<typename T> [[nodiscard]] constexpr T max(T a, T b) { return (a > b) ? a : b; }
+	template<typename T>
+	[[nodiscard]] constexpr T max(T a, T b) { return (a > b) ? a : b; }
 
 	/// Returns the smaller of the given values.
-	template<typename T> [[nodiscard]] constexpr T min(T a, T b) { return (a < b) ? a : b; }
+	template<typename T>
+	[[nodiscard]] constexpr T min(T a, T b) { return (a < b) ? a : b; }
 
 	/// Applies move semantics to the given value.
 	template<typename T>
-	[[nodiscard]] typename _lib_internal::remove_ref<T>::type&& move(T &&value) {
-		return static_cast<typename _lib_internal::remove_ref<T>::type&&>(value);
+	[[nodiscard]] typename _lib_internal::RemoveRef<T>::type&& move(T &&value) {
+		return static_cast<typename _lib_internal::RemoveRef<T>::type&&>(value);
 	}
 
 	/// Exchanges the given values.
@@ -327,6 +343,9 @@ namespace lib {
 		constexpr Ptr()                : _ptr{nullptr} { }
 		constexpr explicit Ptr(T *ptr) : _ptr{ptr} { }
 		constexpr Ptr(Ptr &&other)     : _ptr{other._ptr} { other._ptr = nullptr; }
+
+		template<typename U> requires is_base<T, U>
+		constexpr Ptr(Ptr<U> &&other) : _ptr{other.leak()} { }
 
 		[[nodiscard]] constexpr const T* operator->() const { return _ptr; }
 		[[nodiscard]] constexpr T* operator->()             { return _ptr; }

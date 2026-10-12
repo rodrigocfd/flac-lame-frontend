@@ -4,8 +4,12 @@
 
 namespace lib {
 
-	/// Templated COM smart pointer.
+	/// A class derived from IUnknown, representing a COM object.
 	template<typename T>
+	concept IUnkDerived = is_base<IUnknown, T>;
+
+	/// Templated COM smart pointer.
+	template<IUnkDerived T>
 	class ComPtr final {
 	public:
 		~ComPtr() { release(); }
@@ -28,7 +32,7 @@ namespace lib {
 		template<typename Q = T>
 		[[nodiscard]] constexpr Q** pptr() { return reinterpret_cast<Q**>(&_ptr); }
 
-		template<typename Q>
+		template<IUnkDerived Q>
 		[[nodiscard]] Res<ComPtr<Q>> query_interface() const;
 
 	private:
@@ -37,7 +41,7 @@ namespace lib {
 
 }
 
-template<typename T>
+template<lib::IUnkDerived T>
 lib::ComPtr<T>& lib::ComPtr<T>::operator=(const ComPtr &other) {
 	release();
 	if (other._ptr) {
@@ -47,21 +51,21 @@ lib::ComPtr<T>& lib::ComPtr<T>::operator=(const ComPtr &other) {
 	return *this;
 }
 
-template<typename T>
+template<lib::IUnkDerived T>
 lib::ComPtr<T>& lib::ComPtr<T>::operator=(ComPtr &&other) {
 	release();
 	swap(_ptr, other._ptr);
 	return *this;
 }
 
-template<typename T>
+template<lib::IUnkDerived T>
 lib::ComPtr<T>& lib::ComPtr<T>::operator=(T *ptr) {
 	release();
 	_ptr = ptr; // take ownership
 	return *this;
 }
 
-template<typename T>
+template<lib::IUnkDerived T>
 lib::Res<void> lib::ComPtr<T>::co_create_instance(REFCLSID clsid, DWORD clsctx) {
 	release();
 	if (HRESULT hr = CoCreateInstance(clsid, nullptr, clsctx, IID_PPV_ARGS(&_ptr)); FAILED(hr)) [[unlikely]] {
@@ -70,14 +74,14 @@ lib::Res<void> lib::ComPtr<T>::co_create_instance(REFCLSID clsid, DWORD clsctx) 
 	return make_ok<void>();
 }
 
-template<typename T>
+template<lib::IUnkDerived T>
 T* lib::ComPtr<T>::leak() {
 	T *pOld = _ptr;
 	_ptr = nullptr;
 	return pOld;
 }
 
-template<typename T>
+template<lib::IUnkDerived T>
 void lib::ComPtr<T>::release() {
 	if (_ptr) {
 		_ptr->Release();
@@ -85,8 +89,8 @@ void lib::ComPtr<T>::release() {
 	}
 }
 
-template<typename T>
-template<typename Q>
+template<lib::IUnkDerived T>
+template<lib::IUnkDerived Q>
 lib::Res<lib::ComPtr<Q>> lib::ComPtr<T>::query_interface() const {
 	Q *pQueried = nullptr;
 	if (HRESULT hr = _ptr->QueryInterface(IID_PPV_ARGS(&pQueried)); FAILED(hr)) [[unlikely]] {
