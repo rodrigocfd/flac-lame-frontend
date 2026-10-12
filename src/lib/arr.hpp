@@ -66,6 +66,7 @@ namespace lib {
 		template<typename ...Args> Vec& append(Args &&...rest);
 		Vec& append(T &&elem)      { return insert(size(), move(elem)); }
 		Vec& append(const T &elem) { return insert(size(), elem); }
+		Vec& append_vec(VecVw<T> other);
 		constexpr Vec& backwards();
 		Vec& clear();
 		T extract(size_t index);
@@ -217,6 +218,14 @@ template<typename ...Args>
 lib::Vec<T>& lib::Vec<T>::append(Args &&...args) {
 	reserve(size() + sizeof...(args));
 	(insert(size(), fwd<Args>(args)), ...);
+	return *this;
+}
+
+template<typename T>
+lib::Vec<T>& lib::Vec<T>::append_vec(VecVw<T> other) {
+	reserve(size() + other.size());
+	for (auto &&elem : other)
+		insert(size(), elem);
 	return *this;
 }
 
