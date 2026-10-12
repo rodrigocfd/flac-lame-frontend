@@ -28,6 +28,7 @@
 		// 	"command": "msbuild.exe",
 		// 	"args": [
 		// 		"${workspaceFolder}\\${workspaceFolderBasename}.vcxproj",
+		//			"/clp:ForceConsoleColor",
 		// 		"/p:Configuration=Debug",
 		// 		"/p:Platform=Win32"
 		// 	],
@@ -42,6 +43,7 @@
 		// 	"command": "msbuild.exe",
 		// 	"args": [
 		// 		"${workspaceFolder}\\${workspaceFolderBasename}.vcxproj",
+		//			"/clp:ForceConsoleColor",
 		// 		"/p:Configuration=Release",
 		// 		"/p:Platform=Win32"
 		// 	],
@@ -57,6 +59,7 @@
 			"command": "msbuild.exe",
 			"args": [
 				"${workspaceFolder}\\${workspaceFolderBasename}.vcxproj",
+				"/clp:ForceConsoleColor",
 				"/p:Configuration=Debug",
 				"/p:Platform=x64"
 			],
@@ -71,6 +74,7 @@
 			"command": "msbuild.exe",
 			"args": [
 				"${workspaceFolder}\\${workspaceFolderBasename}.vcxproj",
+				"/clp:ForceConsoleColor",
 				"/p:Configuration=Release",
 				"/p:Platform=x64"
 			],
@@ -86,6 +90,7 @@
 			"command": "msbuild.exe",
 			"args": [
 				"${workspaceFolder}\\${workspaceFolderBasename}.vcxproj",
+				"/clp:ForceConsoleColor",
 				"/t:Clean"
 			],
 			"options":        { "cwd": "${workspaceFolder}" },
