@@ -349,8 +349,8 @@ namespace lib {
 
 		[[nodiscard]] constexpr const T* operator->() const { return _ptr; }
 		[[nodiscard]] constexpr T* operator->()             { return _ptr; }
-		[[nodiscard]] constexpr const T* ptr() const        { return _ptr; }
-		[[nodiscard]] constexpr T* ptr()                    { return _ptr; }
+		[[nodiscard]] constexpr const T* ptr() const        { return _ptr; } // Returns the stored pointer.
+		[[nodiscard]] constexpr T* ptr()                    { return _ptr; } // Returns the stored pointer.
 
 		Ptr& operator=(T *ptr) {
 			this->free();

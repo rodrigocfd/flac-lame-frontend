@@ -14,6 +14,12 @@ namespace lib {
 		/// Number of elements of this fixed-size array.
 		static inline constexpr size_t SZ = N;
 
+		constexpr Arr() : _arr{} { }
+
+		template<typename ...Args> requires (sizeof...(Args) == N)
+		constexpr Arr(Args &&...elems)
+			: _arr{static_cast<T>(fwd<Args>(elems))...} { }
+
 		[[nodiscard]] constexpr const T& operator[](size_t index) const { return _arr[index]; }
 		[[nodiscard]] constexpr T& operator[](size_t index)             { return _arr[index]; }
 		[[nodiscard]] constexpr const T& last() const                   { return _arr[N - 1]; }
