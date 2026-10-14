@@ -11,12 +11,15 @@ File& File::operator=(File &&other) {
 	return *this;
 }
 
-File& File::close() {
+Res<void> File::close() {
 	if (_hFile) {
-		CloseHandle(_hFile);
+		BOOL b = CloseHandle(_hFile);
 		_hFile = nullptr;
+		if (!b) [[unlikely]] {
+			return make_err<void>(str::fmt_err(GetLastError(), true));
+		}
 	}
-	return *this;
+	return make_ok<void>();
 }
 
 HANDLE File::leak() {
@@ -119,6 +122,70 @@ Res<size_t> File::write(VecVw<BYTE> data) {
 		return make_err<size_t>(str::fmt_err(GetLastError(), true));
 	}
 	return make_ok<size_t>(written);
+}
+
+
+FileMap& FileMap::operator=(FileMap &&other) {
+	close();
+	swap(_sz, other._sz);
+	swap(_baseAddr, other._baseAddr);
+	swap(_hFileMap, other._hFileMap);
+	swap(_file, other._file);
+	return *this;
+}
+
+Res<void> FileMap::close() {
+	BOOL bAddr = TRUE, bMap = TRUE;
+	DWORD eAddr = 0, eMap = 0;
+	_sz = 0;
+
+	if (_baseAddr) {
+		bAddr = UnmapViewOfFile(_baseAddr);
+		eAddr = GetLastError();
+		_baseAddr = nullptr;
+	}
+	if (_hFileMap) {
+		bMap = CloseHandle(_hFileMap);
+		eMap = GetLastError();
+		_hFileMap = nullptr;
+	}
+	Res<void> resFile = _file.close();
+
+	if (!bAddr) [[unlikely]] {
+		return make_err<void>(str::fmt_err(eAddr, true));
+	} else if (!bMap) [[unlikely]] {
+		return make_err<void>(str::fmt_err(eMap, true));
+	}
+	return resFile;
+}
+
+Res<void> FileMap::open_read_only(StrVw filePath) {
+	close();
+
+	if (Res<void> res = _file.open_read_only(filePath); !res) [[unlikely]] {
+		return res;
+	}
+
+	if (_hFileMap = CreateFileMappingW(_file.hfile(), nullptr, PAGE_READONLY, 0, 0, nullptr); !_hFileMap) [[unlikely]] {
+		DWORD err = GetLastError();
+		close();
+		return make_err<void>(str::fmt_err(err, true));
+	}
+
+	if (_baseAddr = MapViewOfFile(_hFileMap, FILE_MAP_READ, 0, 0, 0); !_baseAddr) [[unlikely]] {
+		DWORD err = GetLastError();
+		close();
+		return make_err<void>(str::fmt_err(err, true));
+	}
+
+	if (Res<size_t> resSz = _file.size(); !resSz) [[unlikely]] {
+		close();
+		return resSz.map_err<void>();
+	} else [[likely]] {
+		_sz = resSz.ok_move();
+	}
+
+	return lib::make_ok<void>();
 }
 
 
@@ -481,11 +548,11 @@ Res<Vec<Str>> file::read_lines(StrVw filePath) {
 }
 
 Res<Str> file::read_str(StrVw filePath) {
-	Res<Vec<BYTE>> raw = file::read(filePath);
-	if (!raw) [[unlikely]] {
-		return raw.map_err<Str>();
+	FileMap f{};
+	if (Res<void> res = f.open_read_only(filePath); !res) [[unlikely]] {
+		return res.map_err<Str>();
 	}
-	return str::parse(raw.ok_ref());
+	return str::parse(f.view());
 }
 
 Str file::remove_ext(StrVw filePath) {

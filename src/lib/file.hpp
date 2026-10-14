@@ -13,7 +13,7 @@ namespace lib {
 		File& operator=(File &&other);
 
 		[[nodiscard]] constexpr HANDLE hfile() const { return _hFile; }
-		File& close();
+		Res<void> close();
 		[[nodiscard]] HANDLE leak();
 		Res<void> open_read_only(StrVw filePath);
 		Res<void> open_rw(StrVw filePath);
@@ -28,6 +28,28 @@ namespace lib {
 
 	private:
 		HANDLE _hFile;
+	};
+
+	/// Manages a memory-mapped file.
+	class FileMap final {
+	public:
+		constexpr FileMap()
+			: _file{}, _hFileMap{nullptr}, _baseAddr{nullptr}, _sz{0} { }
+		constexpr FileMap(FileMap &&other)
+			: _file{move(other._file)}, _hFileMap{other._hFileMap}, _baseAddr{other._baseAddr}, _sz{other._sz} { }
+
+		FileMap& operator=(FileMap &&other);
+
+		Res<void> close();
+		Res<void> open_read_only(StrVw filePath);
+		[[nodiscard]] VecVw<BYTE> view() const      { return VecVw<BYTE>{static_cast<BYTE*>(_baseAddr), _sz}; }
+		[[nodiscard]] constexpr size_t size() const { return _sz; }
+
+	private:
+		File _file;
+		HANDLE _hFileMap;
+		LPVOID _baseAddr;
+		size_t _sz;
 	};
 
 	/// Enumerates the files/folders within a folder, non-recursively.

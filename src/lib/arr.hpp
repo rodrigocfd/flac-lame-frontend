@@ -112,7 +112,7 @@ namespace lib {
 		constexpr VecVw(T (&arr)[N]) : _ptr{arr}, _sz{N} { }
 
 		template<size_t N>
-		constexpr VecVw(Arr<T, N> arr) : _ptr{arr.ptr()}, _sz{arr.size()} { }
+		constexpr VecVw(Arr<T, N> arr) : _ptr{arr.ptr()}, _sz{arr.SZ} { }
 
 		constexpr VecVw(const Vec<T> &vec, size_t offset = 0, size_t nElems = NPOS) :
 			_ptr{vec.ptr() + min(offset, vec.size())},
