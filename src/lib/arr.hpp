@@ -83,8 +83,14 @@ namespace lib {
 		Vec& resize(size_t n, const T &placeholder);
 
 		/// Lambda signature:
+		/// `[](const T&) -> bool { }`
+		template<typename F>
+		size_t delete_if(F &&predFun);
+
+		/// Lambda signature:
 		/// `[](const T &a, const T &b) -> bool { }`
-		template<typename F> Vec& sort(F &&cmpFun);
+		template<typename F>
+		Vec& sort(F &&cmpFun);
 
 		/// Calls operator< inside a lambda.
 		Vec& sort() { return sort([](const T &a, const T &b) -> bool { return a < b; }); }
@@ -319,6 +325,21 @@ lib::Vec<T>& lib::Vec<T>::resize(size_t n, const T &placeholder) {
 	}
 	_sz = n;
 	return *this;
+}
+
+template<typename T>
+template<typename F>
+size_t lib::Vec<T>::delete_if(F &&predFun) {
+	size_t i = 0, deleted = 0;
+	while (i < size()) {
+		if (predFun(_ptr[i])) {
+			extract(i);
+			++deleted;
+		} else {
+			++i;
+		}
+	}
+	return deleted;
 }
 
 template<typename T>
