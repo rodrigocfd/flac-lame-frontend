@@ -229,7 +229,7 @@ template<typename T>
 template<typename ...Args>
 lib::Vec<T>& lib::Vec<T>::append(Args &&...args) {
 	reserve(size() + sizeof...(args));
-	(insert(size(), fwd<Args>(args)), ...);
+	(insert(size(), static_cast<T>(fwd<Args>(args))), ...);
 	return *this;
 }
 
