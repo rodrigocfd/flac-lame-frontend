@@ -31,6 +31,12 @@ namespace lib {
 		[[nodiscard]] constexpr T* begin()                              { return ptr(); }
 		[[nodiscard]] constexpr const T* end() const                    { return ptr() + SZ; }
 		[[nodiscard]] constexpr T* end()                                { return ptr() + SZ; }
+		[[nodiscard]] constexpr size_t find(const T &elem) const;
+
+		/// Lambda signature:
+		/// `[](const T&) -> bool { }`
+		template<typename F>
+		[[nodiscard]] size_t find_if(F &&predFun) const;
 
 		Arr& set_all(T &&val);
 		Arr& set_all(const T& val);
@@ -63,7 +69,6 @@ namespace lib {
 		[[nodiscard]] constexpr size_t size() const                     { return _sz; }
 		[[nodiscard]] constexpr bool is_empty() const                   { return !_sz; }
 		[[nodiscard]] constexpr bool operator==(const Vec &other) const;
-		[[nodiscard]] constexpr size_t find(const T &elem) const;
 		[[nodiscard]] constexpr const T* begin() const                  { return ptr(); }
 		[[nodiscard]] constexpr T* begin()                              { return ptr(); }
 		[[nodiscard]] constexpr const T* end() const                    { return ptr() + size(); }
@@ -76,6 +81,7 @@ namespace lib {
 		constexpr Vec& backwards();
 		Vec& clear();
 		T extract(size_t index);
+		[[nodiscard]] constexpr size_t find(const T &elem) const;
 		Vec& insert(size_t index, T &&element);
 		Vec& insert(size_t index, const T &element);
 		Vec& reserve(size_t n);
@@ -86,6 +92,11 @@ namespace lib {
 		/// `[](const T&) -> bool { }`
 		template<typename F>
 		size_t delete_if(F &&predFun);
+
+		/// Lambda signature:
+		/// `[](const T&) -> bool { }`
+		template<typename F>
+		[[nodiscard]] size_t find_if(F &&predFun) const;
 
 		/// Lambda signature:
 		/// `[](const T &a, const T &b) -> bool { }`
@@ -138,6 +149,11 @@ namespace lib {
 		[[nodiscard]] constexpr size_t find(const T &elem) const;
 		[[nodiscard]] constexpr VecVw sub(size_t offset = 0, size_t nElems = NPOS) const;
 
+		/// Lambda signature:
+		/// `[](const T&) -> bool { }`
+		template<typename F>
+		[[nodiscard]] size_t find_if(F &&predFun) const;
+
 	private:
 		const T *_ptr;
 		size_t _sz;
@@ -148,6 +164,17 @@ namespace lib {
 template<typename T, size_t N>
 constexpr bool lib::Arr<T, N>::operator==(const Arr &other) const {
 	return VecVw{*this} == VecVw{other};
+}
+
+template<typename T, size_t N>
+constexpr size_t lib::Arr<T, N>::find(const T &elem) const {
+	return VecVw{*this}.find(elem);
+}
+
+template<typename T, size_t N>
+template<typename F>
+size_t lib::Arr<T, N>::find_if(F &&predFun) const {
+	return VecVw{*this}.find_if(fwd<F>(predFun));
 }
 
 template<typename T, size_t N>
@@ -221,11 +248,6 @@ constexpr bool lib::Vec<T>::operator==(const Vec &other) const {
 }
 
 template<typename T>
-constexpr size_t lib::Vec<T>::find(const T &elem) const {
-	return VecVw{*this}.find(elem);
-}
-
-template<typename T>
 template<typename ...Args>
 lib::Vec<T>& lib::Vec<T>::append(Args &&...args) {
 	reserve(size() + sizeof...(args));
@@ -262,6 +284,11 @@ T lib::Vec<T>::extract(size_t index) {
 	memmove(_ptr + index, _ptr + index + 1, (size() - index) * sizeof(T));
 	--_sz;
 	return obj;
+}
+
+template<typename T>
+constexpr size_t lib::Vec<T>::find(const T &elem) const {
+	return VecVw{*this}.find(elem);
 }
 
 template<typename T>
@@ -344,6 +371,12 @@ size_t lib::Vec<T>::delete_if(F &&predFun) {
 
 template<typename T>
 template<typename F>
+size_t lib::Vec<T>::find_if(F &&predFun) const {
+	return VecVw{*this}.find_if(fwd<F>(predFun));
+}
+
+template<typename T>
+template<typename F>
 lib::Vec<T>& lib::Vec<T>::sort(F &&cmpFun) {
 	if (size() > 1)
 		_quicksort(0, size(), cmpFun);
@@ -381,7 +414,7 @@ void lib::Vec<T>::_quicksort(size_t first, size_t last, F &&cmpFun) {
 template<typename T, typename ...Args>
 lib::Vec<T> lib::make_vec(Args &&...elems) {
 	Vec<T> vec{};
-	vec.append(fwd<Args>(elems)...);
+	vec.append(static_cast<T>(fwd<Args>(elems))...);
 	return vec;
 }
 
@@ -412,4 +445,14 @@ constexpr lib::VecVw<T> lib::VecVw<T>::sub(size_t offset, size_t nElems) const {
 		nElems == NPOS
 			? (size() - min(offset, size()))
 			: min(nElems, size() - min(offset, size())) };
+}
+
+template<typename T>
+template<typename F>
+size_t lib::VecVw<T>::find_if(F &&predFun) const {
+	for (size_t i = 0; i < size(); ++i) {
+		if (predFun(_ptr[i]))
+			return i;
+	}
+	return NPOS;
 }

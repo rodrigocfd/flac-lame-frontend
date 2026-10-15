@@ -394,7 +394,7 @@ namespace lib {
 			OutputDebugStringW(L">> Ptr alloc made!\n");
 		#endif
 			obj._ptr = pNew;
-			new (obj._ptr) T{fwd<Args>(args)...};
+			new (obj._ptr) T{static_cast<T>(fwd<Args>(args))...};
 		}
 		return obj;
 	}
