@@ -332,7 +332,7 @@ ULONG STDMETHODCALLTYPE DropTarget::Impl::AddRef() {
 ULONG STDMETHODCALLTYPE DropTarget::Impl::Release() {
 	const ULONG c = static_cast<ULONG>(--refCount);
 	if (!c)
-		delete this;
+		Ptr<Impl> p{this}; // free pointer
 	return c;
 }
 
