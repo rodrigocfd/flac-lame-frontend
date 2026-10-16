@@ -93,10 +93,6 @@ Str& Str::operator=(const Str &other) {
 	return *this;
 }
 
-bool Str::operator==(StrVw view) const {
-	return !cmp(view);
-}
-
 bool Str::eq_i(StrVw view) const {
 	return !cmp_i(view);
 }
@@ -823,6 +819,10 @@ Str str::to_wide(const char *s) {
 		return Str{}; // should never happen
 	}
 	return res.ok_move();
+}
+
+bool operator==(StrVw a, StrVw b) {
+	return !a.cmp(b);
 }
 
 Str operator+(StrVw a, StrVw b) {

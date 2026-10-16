@@ -55,7 +55,6 @@ namespace lib {
 		[[nodiscard]] constexpr WCHAR* begin()                              { return ptr(); }
 		[[nodiscard]] constexpr const WCHAR* end() const                    { return ptr() + len(); }
 		[[nodiscard]] constexpr WCHAR* end()                                { return ptr() + len(); }
-		[[nodiscard]] bool operator==(StrVw view) const;
 		[[nodiscard]] bool eq_i(StrVw view) const;
 		[[nodiscard]] int cmp(StrVw view) const;
 		[[nodiscard]] int cmp_i(StrVw view) const;
@@ -139,7 +138,6 @@ namespace lib {
 		[[nodiscard]] constexpr bool is_empty() const                { return !len() || !*ptr(); }
 		[[nodiscard]] constexpr const WCHAR* begin() const           { return ptr(); }
 		[[nodiscard]] constexpr const WCHAR* end() const             { return ptr() + len(); }
-		[[nodiscard]] bool operator==(StrVw other) const             { return !cmp(other); }
 		[[nodiscard]] bool eq_i(StrVw other) const                   { return !cmp_i(other); }
 		[[nodiscard]] int cmp(StrVw other) const                     { return lstrcmpW(ptr(), other.ptr()); }
 		[[nodiscard]] int cmp_i(StrVw other) const                   { return lstrcmpiW(ptr(), other.ptr()); }
@@ -332,4 +330,5 @@ namespace lib::str {
 
 }
 
-lib::Str operator+(lib::StrVw a, lib::StrVw b);
+[[nodiscard]] bool operator==(lib::StrVw a, lib::StrVw b);
+[[nodiscard]] lib::Str operator+(lib::StrVw a, lib::StrVw b);
