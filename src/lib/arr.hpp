@@ -15,10 +15,13 @@ namespace lib {
 		static inline constexpr size_t SZ = N;
 
 		constexpr Arr() : _arr{} { }
+		constexpr Arr(const Arr &other) { operator=(other); }
 
 		template<typename ...Args> requires (sizeof...(Args) == N)
 		constexpr Arr(Args &&...elems)
 			: _arr{static_cast<T>(fwd<Args>(elems))...} { }
+
+		constexpr Arr& operator=(const Arr &other);
 
 		[[nodiscard]] constexpr const T& operator[](size_t index) const { return _arr[index]; }
 		[[nodiscard]] constexpr T& operator[](size_t index)             { return _arr[index]; }
@@ -158,6 +161,13 @@ namespace lib {
 		size_t _sz;
 	};
 
+}
+
+template<typename T, size_t N>
+constexpr lib::Arr<T, N>& lib::Arr<T, N>::operator=(const Arr &other) {
+	for (size_t i = 0; i < N; ++i)
+		_arr[i] = other[i];
+	return *this;
 }
 
 template<typename T, size_t N>
