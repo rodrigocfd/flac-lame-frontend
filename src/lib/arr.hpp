@@ -55,6 +55,9 @@ namespace lib {
 		constexpr Vec(Vec &&other);
 		Vec(const Vec &other) : Vec{} { operator=(other); }
 
+		template<size_t N>
+		constexpr Vec(T (&&elems)[N]) : Vec{} { append_vec(elems); }
+
 		Vec& operator=(VecVw<T> view);
 		Vec& operator=(Vec &&other);
 		Vec& operator=(const Vec &other);
@@ -113,10 +116,6 @@ namespace lib {
 		size_t _cap;
 		size_t _sz;
 	};
-
-	/// Creates a Vec with the given elements.
-	template<typename T, typename ...Args>
-	Vec<T> make_vec(Args &&...elems);
 
 	/// A non-owning, read-only view over a Vec.
 	template<typename T>
@@ -408,14 +407,6 @@ void lib::Vec<T>::_quicksort(size_t first, size_t last, F &&cmpFun) {
 
 	_quicksort(first, store, cmpFun);
 	_quicksort(store + 1, last, cmpFun);
-}
-
-
-template<typename T, typename ...Args>
-lib::Vec<T> lib::make_vec(Args &&...elems) {
-	Vec<T> vec{};
-	vec.append(static_cast<T>(fwd<Args>(elems))...);
-	return vec;
 }
 
 

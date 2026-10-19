@@ -469,7 +469,7 @@ Vec<Str> StrVw::split(StrVw delim, size_t maxSubstrs) const {
 
 	const size_t lenDelim = delim.len();
 	if (!lenDelim)
-		return make_vec<Str>(Str{*this}); // one single element
+		return Vec<Str>{{Str{*this}}}; // one single element
 
 	size_t count = 1, iHead = 0;
 	while (count < maxSubstrs) { // 1st pass counts the occurrences to prealloc; benchmarks proved it's about 2.7x faster
@@ -509,7 +509,7 @@ Vec<Str> StrVw::split_lines() const {
 		}
 	}
 
-	return lineBreak ? split(lineBreak) : make_vec<Str>(*this); // if no linebreak, 1 single line
+	return lineBreak ? split(lineBreak) : Vec<Str>{{*this}}; // if no linebreak, 1 single line
 }
 
 size_t StrVw::to_sizet() const {
