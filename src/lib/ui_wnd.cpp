@@ -1,6 +1,8 @@
 ﻿#include "ui_wnd.hpp"
 #include <VersionHelpers.h>
 #include <CommCtrl.h>
+#include <Uxtheme.h>
+#include <vsstyle.h>
 using namespace lib;
 using namespace ui;
 
@@ -98,10 +100,6 @@ Res<int> _lib_internal::run_main_dlg(HINSTANCE hInst, int cmdShow, BaseDialog &d
 	return make_ok<int>(static_cast<int>(msg.wParam)); // can be used as program return value
 }
 
-Res<int> ui::run_main_dialog(HINSTANCE hInst, int cmdShow, BaseDialog &dlg) {
-	return _lib_internal::run_main_dlg(hInst, cmdShow, dlg, nullptr, 0);
-}
-
 Res<void> ui::run_modal_dialog(BaseDialog *pOwner, BaseDialog &dlg) {
 	dlg._isModal = true;
 	INT_PTR ret = DialogBoxParamW(
@@ -114,9 +112,66 @@ Res<void> ui::run_modal_dialog(BaseDialog *pOwner, BaseDialog &dlg) {
 	return make_ok<void>();
 }
 
+Res<void> ui::create_custom_control(BaseDialog *pParent, BaseControl &ctrl, BaseControlOpts &&opts) {
+	HINSTANCE hInst = reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(pParent->hwnd(), GWLP_HINSTANCE));
+	WNDCLASSEXW wcx{
+		.cbSize = sizeof(WNDCLASSEXW),
+		.style = opts.classStyle,
+		.lpfnWndProc = BaseControl::_raw_wnd_proc,
+		.hInstance = hInst,
+		.hCursor = opts.hCursor ? opts.hCursor : LoadCursorW(nullptr, IDC_ARROW),
+		.hbrBackground = reinterpret_cast<HBRUSH>(static_cast<UINT_PTR>(opts.bgColor) + 1),
+	};
+
+	Str className{};
+	if (opts.className) {
+		className = opts.className;
+	} else {
+		className = str::fmt(L"WNDCLASS %x.%x.%x.%x %x.%x.%x %x.%x.%x",
+			wcx.style, wcx.lpfnWndProc, wcx.cbClsExtra, wcx.cbWndExtra,
+			wcx.hInstance, wcx.hIcon, wcx.hIconSm,
+			wcx.hbrBackground, wcx.hIconSm, wcx.lpszMenuName);
+	}
+	wcx.lpszClassName = className.ptr();
+
+	ATOM atom = RegisterClassExW(&wcx);
+	if (!atom) {
+		DWORD err = GetLastError();
+		if (err == ERROR_CLASS_ALREADY_EXISTS) [[likely]] {
+			// https://devblogs.microsoft.com/oldnewthing/20150429-00/?p=44984
+			// https://devblogs.microsoft.com/oldnewthing/20041011-00/?p=37603
+			// Retrieve atom from existing window class.
+			atom = static_cast<ATOM>(GetClassInfoExW(hInst, className.ptr(), &wcx));
+			if (!atom) [[unlikely]] {
+				return make_err<void>(L"GetClassInfoEx failed.\n" + str::fmt_err(GetLastError(), true));
+			}
+		} else [[unlikely]] {
+			return make_err<void>(L"RegisterClassEx failed.\n" + str::fmt_err(err, true));
+		}
+	}
+
+	CreateWindowExW(opts.wndExStyle | (opts.border ? WS_EX_CLIENTEDGE : 0),
+		className.ptr(), nullptr, opts.wndStyle,
+		opts.position.x, opts.position.y, opts.size.cx, opts.size.cy,
+		pParent->hwnd(), reinterpret_cast<HMENU>(opts.ctrlId), hInst, reinterpret_cast<LPVOID>(&ctrl));
+	if (!ctrl.hwnd()) [[unlikely]] {
+		return make_err<void>(L"CreateWindowEx failed.\n" + str::fmt_err(GetLastError(), true));
+	}
+	return make_ok<void>();
+}
+
 
 Str BaseDialog::text() const {
 	return _lib_internal::get_wnd_text(hwnd());
+}
+
+static [[nodiscard]] bool handle_wm_thread(UINT msg, WPARAM wp, LPARAM lp) {
+	if (msg == _lib_internal::WM_THREAD && wp == _lib_internal::WM_THREAD) {
+		Ptr<Lambda> pFun{reinterpret_cast<Lambda*>(lp)};
+		pFun->call();
+		return true;
+	}
+	return false;
 }
 
 INT_PTR CALLBACK BaseDialog::_raw_dlg_proc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -124,11 +179,8 @@ INT_PTR CALLBACK BaseDialog::_raw_dlg_proc(HWND hWnd, UINT msg, WPARAM wp, LPARA
 		BaseDialog *pSelf = reinterpret_cast<BaseDialog*>(lp);
 		pSelf->_hWnd = hWnd;
 		SetWindowLongPtrW(hWnd, DWLP_USER, reinterpret_cast<LONG_PTR>(pSelf));
-	}
-
-	if (msg == _lib_internal::WM_THREAD && wp == _lib_internal::WM_THREAD) {
-		Ptr<Lambda> pFun{reinterpret_cast<Lambda*>(lp)};
-		pFun->call();
+	} else if (handle_wm_thread(msg, wp, lp)) {
+		return TRUE;
 	}
 
 	if (BaseDialog *pSelf = reinterpret_cast<BaseDialog*>(GetWindowLongPtrW(hWnd, DWLP_USER)); pSelf) {
@@ -158,4 +210,66 @@ INT_PTR CALLBACK BaseDialog::_raw_dlg_proc(HWND hWnd, UINT msg, WPARAM wp, LPARA
 		}
 	}
 	return FALSE;
+}
+
+
+static void paint_themed_borders(HWND hWnd, WPARAM wp, LPARAM lp) {
+	DefWindowProcW(hWnd, WM_NCPAINT, wp, lp); // make system draw the scrollbar for us
+
+	const DWORD exStyle = static_cast<DWORD>(GetWindowLongPtrW(hWnd, GWL_EXSTYLE));
+	if (!(exStyle & WS_EX_CLIENTEDGE) || !IsThemeActive() || !IsAppThemed()) [[unlikely]] {
+		return; // no border to be painted
+	}
+
+	RECT rc{};
+	GetWindowRect(hWnd, &rc); // window outmost coordinates, including margins
+	ScreenToClient(hWnd, reinterpret_cast<LPPOINT>(&rc));
+	ScreenToClient(hWnd, reinterpret_cast<LPPOINT>(&rc.right));
+	OffsetRect(&rc, 2, 2); // because it comes up anchored at -2,-2
+
+	const HDC hdc = GetWindowDC(hWnd);
+
+	// The HRGN which comes in WM_NCPAINT seems to be invalid, so we carve our own.
+	RECT rcHole = rc;
+	InflateRect(&rcHole, -2, -2);
+	const HRGN hrgnHole = CreateRectRgnIndirect(&rcHole);
+	const HRGN hrgnClip = CreateRectRgnIndirect(&rc);
+	CombineRgn(hrgnClip, hrgnClip, hrgnHole, RGN_DIFF);
+	SelectClipRgn(hdc, hrgnClip);
+
+	if (HTHEME hTheme = OpenThemeData(hWnd, L"EDIT"); hTheme) [[likely]] {
+		DrawThemeBackground(hTheme, hdc, EP_EDITTEXT, ETS_NORMAL, &rc, nullptr);
+		CloseThemeData(hTheme);
+	}
+
+	DeleteObject(hrgnClip);
+	DeleteObject(hrgnHole);
+	ReleaseDC(hWnd, hdc);
+}
+
+LRESULT BaseControl::_raw_wnd_proc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
+	if (msg == WM_CREATE) {
+		BaseControl *pSelf = reinterpret_cast<BaseControl*>(reinterpret_cast<const CREATESTRUCTW*>(lp)->lpCreateParams);
+		pSelf->_hWnd = hWnd;
+		SetWindowLongPtrW(hWnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(pSelf));
+	} else if (handle_wm_thread(msg, wp, lp)) {
+		return 0;
+	}
+
+	if (BaseControl *pSelf = reinterpret_cast<BaseControl*>(GetWindowLongPtrW(hWnd, GWLP_USERDATA)); pSelf) {
+		switch (msg) {
+			case WM_CONTEXTMENU: pSelf->on_context_menu({LOWORD(lp), HIWORD(lp)}); return 0;
+			case WM_CREATE:      pSelf->on_create(); return 0;
+			case WM_LBUTTONDOWN: pSelf->on_l_button_down(LOWORD(wp), {LOWORD(lp), HIWORD(lp)}); return 0;
+			case WM_NCPAINT:     paint_themed_borders(hWnd, wp, lp); return 0;
+			case WM_PAINT:       pSelf->on_paint(); return 0;
+		}
+	}
+	return DefWindowProcW(hWnd, msg, wp, lp);
+}
+
+void BaseControl::_no_paint() {
+	PAINTSTRUCT ps{};
+	BeginPaint(hwnd(), &ps);
+	EndPaint(hwnd(), &ps);
 }

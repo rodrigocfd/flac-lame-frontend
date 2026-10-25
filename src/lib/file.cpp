@@ -217,7 +217,7 @@ bool DirEnumFlat::next() {
 			if (err == ERROR_FILE_NOT_FOUND) [[likely]] { // no files found
 				return false;
 			} else [[unlikely]] {
-				_curPath = make_err<Str>(L"FindFirstFile failed.\n" + str::fmt_err(err));
+				_curPath = make_err<Str>(L"FindFirstFile failed.\n" + str::fmt_err(err, true));
 				return true;
 			}
 		}
@@ -228,7 +228,7 @@ bool DirEnumFlat::next() {
 				_curPath = make_ok<Str>();
 				return false;
 			} else [[unlikely]] {
-				_curPath = make_err<Str>(L"FindNextFile failed.\n" + str::fmt_err(err));
+				_curPath = make_err<Str>(L"FindNextFile failed.\n" + str::fmt_err(err, true));
 				return true;
 			}
 		}

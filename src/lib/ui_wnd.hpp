@@ -4,6 +4,8 @@
 namespace lib::ui {
 	class BaseWindow;
 	class BaseDialog;
+	struct BaseControlOpts;
+	class BaseControl;
 }
 
 namespace _lib_internal {
@@ -43,10 +45,13 @@ namespace lib::ui {
 	}
 
 	/// Runs the main window, blocking until it's closed.
-	Res<int> run_main_dialog(HINSTANCE hInst, int cmdShow, BaseDialog &dlg);
+	inline Res<int> run_main_dialog(HINSTANCE hInst, int cmdShow, BaseDialog &dlg) { return _lib_internal::run_main_dlg(hInst, cmdShow, dlg, nullptr, 0); }
 
 	/// Runs the modal window, blocking until it's closed.
 	Res<void> run_modal_dialog(BaseDialog *pOwner, BaseDialog &dlg);
+
+	/// Creates the custom control.
+	Res<void> create_custom_control(BaseDialog *pParent, BaseControl &ctrl, BaseControlOpts &&opts);
 
 	/// Base class to any window.
 	class BaseWindow {
@@ -67,7 +72,7 @@ namespace lib::ui {
 		BaseDialog(BaseDialog&&) = delete;
 		BaseDialog& operator=(BaseDialog&&) = delete; // non-movable
 
-		[[nodiscard]] constexpr HWND hwnd() const override { return _hWnd; }
+		[[nodiscard]] constexpr HWND hwnd() const override { return _hWnd; } // Returns a handle to the dialog.
 		void set_text(StrVw text) const                    { SetWindowTextW(hwnd(), text.ptr()); }
 		[[nodiscard]] Str text() const;
 
@@ -107,6 +112,47 @@ namespace lib::ui {
 
 		friend Res<int> _lib_internal::run_main_dlg(HINSTANCE, int, BaseDialog&, ACCEL*, int);
 		friend Res<void> run_modal_dialog(BaseDialog*, BaseDialog&);
+	};
+
+	/// Options to create a custom control.
+	struct BaseControlOpts final {
+		bool border = true;
+		BYTE bgColor = COLOR_WINDOW;
+		const WCHAR *className = nullptr;
+		DWORD classStyle = CS_DBLCLKS;
+		DWORD wndExStyle = WS_EX_LEFT;
+		DWORD wndStyle = WS_CHILD | WS_TABSTOP | WS_GROUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
+		HCURSOR hCursor = nullptr;
+		POINT position{};
+		SIZE size{};
+		WORD ctrlId = 0;
+	};
+
+	/// Base class to build a custom child control.
+	class BaseControl : public BaseWindow {
+	public:
+		virtual ~BaseControl() = default;
+		constexpr BaseControl() : _hWnd{nullptr} { }
+
+		BaseControl(const BaseControl&) = delete;
+		BaseControl& operator=(const BaseControl&) = delete; // non-copyable
+		BaseControl(BaseControl&&) = delete;
+		BaseControl& operator=(BaseControl&&) = delete; // non-movable
+
+		[[nodiscard]] constexpr HWND hwnd() const override { return _hWnd; } // Returns a handle to the control.
+
+	protected:
+		virtual void on_create()                         { }
+		virtual void on_context_menu(POINT pt)           { (void)pt; }
+		virtual void on_l_button_down(WORD vk, POINT pt) { (void)vk; (void)pt; }
+		virtual void on_paint()                          { _no_paint(); }
+
+	private:
+		static LRESULT CALLBACK _raw_wnd_proc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp);
+		void _no_paint();
+		HWND _hWnd; // set in WM_CREATE
+
+		friend Res<void> create_custom_control(BaseDialog *pParent, BaseControl &ctrl, BaseControlOpts &&opts);
 	};
 
 }

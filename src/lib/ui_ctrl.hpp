@@ -51,17 +51,17 @@ namespace lib::ui {
 		class Item final {
 		public:
 			constexpr Item(const ComboBox &cmb, int index)
-				: _cmb{cmb}, _index{index} { }
+				: _pCmb{&cmb}, _index{index} { }
 
 			[[nodiscard]] constexpr int index() const             { return _index; }
 			const Item& del() const;
-			[[nodiscard]] constexpr const ComboBox& owner() const { return _cmb; }
+			[[nodiscard]] constexpr const ComboBox& owner() const { return *_pCmb; }
 			const Item& select() const;
 			const Item& set_text(StrVw text) const;
 			[[nodiscard]] Str text() const;
 
 		private:
-			const ComboBox &_cmb;
+			const ComboBox *_pCmb; // a reference would disallow copy-assignment
 			int _index;
 		};
 
@@ -79,6 +79,13 @@ namespace lib::ui {
 		template<typename ...Args>
 		const ComboBox& item_add(Args &&...texts) const {
 			(_add_item(fwd<Args>(texts)), ...);
+			return *this;
+		}
+
+		template<size_t N>
+		const ComboBox& item_add(const Arr<const WCHAR*, N> &elems) const {
+			for (size_t i = 0; i < elems.SZ; ++i)
+				_add_item(elems[i]);
 			return *this;
 		}
 
@@ -114,11 +121,11 @@ namespace lib::ui {
 		class Col final {
 		public:
 			constexpr Col(const ListView &lv, int index)
-				: _lv{lv}, _index{index} { }
+				: _pLv{&lv}, _index{index} { }
 
 			[[nodiscard]] constexpr int index() const             { return _index; }
 			[[nodiscard]] constexpr bool is_valid() const         { return _index >= 0; }
-			[[nodiscard]] constexpr const ListView& owner() const { return _lv; }
+			[[nodiscard]] constexpr const ListView& owner() const { return *_pLv; }
 			[[nodiscard]] Vec<Str> selected_texts() const;
 			const Col& set_align(Align align) const;
 			const Col& set_arrow(Arrow arrow) const;
@@ -127,7 +134,7 @@ namespace lib::ui {
 			[[nodiscard]] Vec<Str> texts() const;
 			[[nodiscard]] UINT width() const;
 		private:
-			const ListView &_lv;
+			const ListView *_pLv; // a reference would disallow copy-assignment
 			int _index;
 		};
 
@@ -135,7 +142,7 @@ namespace lib::ui {
 		class Item final {
 		public:
 			constexpr Item(const ListView &lv, int index)
-				: _lv{lv}, _index{index} { }
+				: _pLv{&lv}, _index{index} { }
 
 			const Item& del() const;
 			const Item& focus() const;
@@ -145,7 +152,7 @@ namespace lib::ui {
 			[[nodiscard]] bool is_selected() const;
 			[[nodiscard]] constexpr bool is_valid() const         { return _index >= 0; }
 			[[nodiscard]] bool is_visible() const;
-			[[nodiscard]] constexpr const ListView& owner() const { return _lv; }
+			[[nodiscard]] constexpr const ListView& owner() const { return *_pLv; }
 			const Item& select(bool doSelect) const;
 			const Item& set_icon(int iconIndex) const;
 			const Item& set_text(int col, StrVw text) const;
@@ -171,7 +178,7 @@ namespace lib::ui {
 			[[nodiscard]] LPARAM _raw_data() const;
 			const Item& _raw_set_data(LPARAM data) const;
 
-			const ListView &_lv;
+			const ListView *_pLv; // a reference would disallow copy-assignment
 			int _index;
 		};
 
@@ -310,15 +317,15 @@ namespace lib::ui {
 		class Part final {
 		public:
 			constexpr Part(const StatusBar &sb, int index)
-				: _sb{sb}, _index{index} { }
+				: _pSb{&sb}, _index{index} { }
 
 			[[nodiscard]] constexpr int index() const              { return _index; }
 			const Part& set_text(StrVw text) const;
-			[[nodiscard]] constexpr const StatusBar& owner() const { return _sb; }
+			[[nodiscard]] constexpr const StatusBar& owner() const { return *_pSb; }
 			[[nodiscard]] Str text() const;
 
 		private:
-			const StatusBar &_sb;
+			const StatusBar *_pSb; // a reference would disallow copy-assignment
 			int _index;
 		};
 

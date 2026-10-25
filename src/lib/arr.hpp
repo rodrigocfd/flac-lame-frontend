@@ -48,6 +48,9 @@ namespace lib {
 		T _arr[N];
 	};
 
+	template<typename T, typename... U>
+	Arr(T, U...) -> Arr<T, 1 + sizeof...(U)>; // ctor deduction guide
+
 	/// Manages a sequential heap-allocated buffer.
 	template<typename T>
 	class Vec final {
