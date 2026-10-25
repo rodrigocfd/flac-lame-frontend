@@ -40,9 +40,7 @@ namespace lib::ui {
 
 	/// Runs the main window, blocking until it's closed.
 	template<size_t N>
-	Res<int> run_main_dialog(HINSTANCE hInst, int cmdShow, BaseDialog &dlg, Acc (&&accelTable)[N]) {
-		return _lib_internal::run_main_dlg(hInst, cmdShow, dlg, reinterpret_cast<ACCEL*>(accelTable), N);
-	}
+	Res<int> run_main_dialog(HINSTANCE hInst, int cmdShow, BaseDialog &dlg, Acc (&&accelTable)[N]) { return _lib_internal::run_main_dlg(hInst, cmdShow, dlg, reinterpret_cast<ACCEL*>(accelTable), N); }
 
 	/// Runs the main window, blocking until it's closed.
 	inline Res<int> run_main_dialog(HINSTANCE hInst, int cmdShow, BaseDialog &dlg) { return _lib_internal::run_main_dlg(hInst, cmdShow, dlg, nullptr, 0); }
@@ -73,8 +71,8 @@ namespace lib::ui {
 		BaseDialog& operator=(BaseDialog&&) = delete; // non-movable
 
 		[[nodiscard]] constexpr HWND hwnd() const override { return _hWnd; } // Returns a handle to the dialog.
-		void set_text(StrVw text) const                    { SetWindowTextW(hwnd(), text.ptr()); }
-		[[nodiscard]] Str text() const;
+		[[nodiscard]] Str wnd_title() const                { return _lib_internal::get_wnd_text(hwnd()); }
+		void set_wnd_title(StrVw title) const              { SetWindowText(hwnd(), title.ptr()); }
 
 	protected:
 		virtual void on_close()                           { _isModal ? EndDialog(hwnd(), 0) : DestroyWindow(hwnd()); }

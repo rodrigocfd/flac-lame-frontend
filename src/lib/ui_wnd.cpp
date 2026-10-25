@@ -161,10 +161,6 @@ Res<void> ui::create_custom_control(BaseDialog *pParent, BaseControl &ctrl, Base
 }
 
 
-Str BaseDialog::text() const {
-	return _lib_internal::get_wnd_text(hwnd());
-}
-
 static [[nodiscard]] bool handle_wm_thread(UINT msg, WPARAM wp, LPARAM lp) {
 	if (msg == _lib_internal::WM_THREAD && wp == _lib_internal::WM_THREAD) {
 		Ptr<Lambda> pFun{reinterpret_cast<Lambda*>(lp)};
