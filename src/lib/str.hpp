@@ -119,7 +119,7 @@ namespace lib {
 
 		bool _heap;
 		union {
-			Arr<WCHAR, 12> _arr;
+			Arr<WCHAR, 16> _arr;
 			Vec<WCHAR> _vec;
 		};
 	};

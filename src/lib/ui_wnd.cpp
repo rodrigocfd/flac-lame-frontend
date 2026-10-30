@@ -192,14 +192,14 @@ INT_PTR CALLBACK BaseDialog::_raw_dlg_proc(HWND hWnd, UINT msg, WPARAM wp, LPARA
 
 			case _lib_internal::WM_DROPTARGET_ENTER:
 				if (wp == _lib_internal::WM_DROPTARGET_ENTER) [[likely]] {
-					const Vec<Str> *pFiles = reinterpret_cast<Vec<Str>*>(lp);
+					const Vec<Str> *pFiles = reinterpret_cast<const Vec<Str>*>(lp);
 					SetWindowLongPtrW(hWnd, DWLP_MSGRESULT, pSelf->on_drag_enter(*pFiles));
 					return TRUE;
 				}
 				break;
 			case _lib_internal::WM_DROPTARGET_DROP:
 				if (wp == _lib_internal::WM_DROPTARGET_DROP) [[likely]] {
-					const Vec<Str> *pFiles = reinterpret_cast<Vec<Str>*>(lp);
+					const Vec<Str> *pFiles = reinterpret_cast<const Vec<Str>*>(lp);
 					pSelf->on_drag_drop(*pFiles);
 					return TRUE;
 				}

@@ -37,10 +37,10 @@
 		<DisplayString Condition="_heap &amp;&amp;_vec._sz == 0">0/{_vec._cap} L""</DisplayString>
 		<DisplayString Condition="_heap &amp;&amp;_vec._sz > 0">{_vec._sz-1}/{_vec._cap} {_vec._ptr,su}</DisplayString>
 		<Expand>
-			<Item Name="[cap]" ExcludeView="simple">(_heap ? _vec._cap : 12)</Item>
-			<Item Name="[size]" ExcludeView="simple">(_heap ? _vec._sz : 12)</Item>
+			<Item Name="[cap]" ExcludeView="simple">(_heap ? _vec._cap : 16)</Item>
+			<Item Name="[size]" ExcludeView="simple">(_heap ? _vec._sz : 16)</Item>
 			<ArrayItems>
-				<Size>(_heap ? _vec._sz : 12)</Size>
+				<Size>(_heap ? _vec._sz : 16)</Size>
 				<ValuePointer>(_heap ? _vec._ptr : _arr._arr)</ValuePointer>
 			</ArrayItems>
 		</Expand>
