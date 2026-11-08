@@ -143,6 +143,9 @@ namespace lib {
 				: min(nElems, vec.size() - min(offset, vec.size())) }
 			{ }
 
+		constexpr VecVw(const Vec<T> *pVec, size_t offset = 0, size_t nElems = NPOS)
+			: VecVw{*pVec, offset, nElems} { }
+
 		[[nodiscard]] constexpr const T& operator[](size_t index) const { return _ptr[index]; }
 		[[nodiscard]] constexpr const T& last() const                   { return _ptr[_sz - 1]; }
 		[[nodiscard]] constexpr const T* ptr() const                    { return _ptr; }
