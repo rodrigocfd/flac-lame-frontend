@@ -15,6 +15,7 @@ bool DlgRun::on_init_dialog() {
 	_taskbar->SetProgressState(GetWindow(hwnd(), GW_OWNER), TBPF_NORMAL);
 	_proStatus.set_range(0, _opts.files.size());
 	visual_progress(0);
+	set_wait_cursor(true);
 	_watch.restart();
 
 	for (size_t i = 0; i < lib::min(_opts.files.size(), _opts.numThreads); ++i) {
@@ -52,6 +53,7 @@ void DlgRun::next_file_async() {
 	if (numFilesDoneNow == _opts.files.size()) { // we're done
 		ui_thread([this]() -> void {
 			visual_progress(_opts.files.size());
+			set_wait_cursor(false);
 			ui::msg_ok(this, L"File(s) finished",
 				str::fmt(L"%u file(s) converted successfully in %s.", _opts.files.size(), _watch.ellapsed_fmt()));
 			_taskbar->SetProgressState(GetWindow(hwnd(), GW_OWNER), TBPF_NOPROGRESS);

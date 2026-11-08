@@ -75,7 +75,7 @@ namespace lib {
 
 		[[nodiscard]] constexpr const Res<Str>& cur_path() const { return _curPath; }
 		[[nodiscard]] bool next();
-		[[nodiscard]] Res<Vec<Str>> all();
+		[[nodiscard]] Res<Vec<Str>> to_vec();
 		void reset();
 		[[nodiscard]] Iter begin() { return Iter{*this, true}; }
 		[[nodiscard]] Iter end()   { return Iter{*this, false}; }
@@ -109,7 +109,7 @@ namespace lib {
 
 		[[nodiscard]] constexpr const Res<Str>& cur_path() const { return _pDeep.ptr() ? _pDeep->cur_path() : _flat.cur_path(); }
 		[[nodiscard]] bool next();
-		[[nodiscard]] Res<Vec<Str>> all();
+		[[nodiscard]] Res<Vec<Str>> to_vec();
 		void reset();
 		[[nodiscard]] Iter begin() { return Iter{*this, true}; }
 		[[nodiscard]] Iter end()   { return Iter{*this, false}; }

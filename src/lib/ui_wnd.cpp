@@ -161,6 +161,11 @@ Res<void> ui::create_custom_control(BaseDialog *pParent, BaseControl &ctrl, Base
 }
 
 
+void BaseDialog::set_wait_cursor(bool isWait) {
+	SetCursor(LoadCursorW(nullptr, isWait ? IDC_WAIT : IDC_ARROW));
+	_isWaitCursor = isWait;
+}
+
 static [[nodiscard]] bool handle_wm_thread(UINT msg, WPARAM wp, LPARAM lp) {
 	if (msg == _lib_internal::WM_THREAD && wp == _lib_internal::WM_THREAD) {
 		Ptr<Lambda> pFun{reinterpret_cast<Lambda*>(lp)};
@@ -190,6 +195,12 @@ INT_PTR CALLBACK BaseDialog::_raw_dlg_proc(HWND hWnd, UINT msg, WPARAM wp, LPARA
 			case WM_NOTIFY:        return pSelf->on_notify(*reinterpret_cast<NMHDR*>(lp));
 			case WM_SIZE:          pSelf->on_size(static_cast<WORD>(wp), {LOWORD(lp), HIWORD(lp)}); return TRUE;
 
+			case WM_SETCURSOR:
+				if (pSelf->_isWaitCursor) {
+					pSelf->set_wait_cursor(true);
+					return TRUE;
+				}
+				break;
 			case _lib_internal::WM_DROPTARGET_ENTER:
 				if (wp == _lib_internal::WM_DROPTARGET_ENTER) [[likely]] {
 					const Vec<Str> *pFiles = reinterpret_cast<const Vec<Str>*>(lp);

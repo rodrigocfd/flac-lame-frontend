@@ -32,7 +32,6 @@
 			],
 			"compilerPath": "cl.exe",
 			"cppStandard": "c++20",
-			"cStandard": "c17",
 			"intelliSenseMode": "windows-msvc-x64",
 			"browse": {
 				"limitSymbolsToIncludedHeaders": true

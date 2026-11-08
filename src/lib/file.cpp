@@ -244,7 +244,7 @@ bool DirEnumFlat::next() {
 	return true; // keep going
 }
 
-Res<Vec<Str>> DirEnumFlat::all() {
+Res<Vec<Str>> DirEnumFlat::to_vec() {
 	const size_t ALLOCN = 20; // arbitrary
 	Vec<Str> paths{};
 
@@ -253,7 +253,7 @@ Res<Vec<Str>> DirEnumFlat::all() {
 			return make_err<Vec<Str>>(cur_path().err_ref());
 		}
 		if (paths.size() == paths.cap())
-			paths.reserve(paths.size() + ALLOCN);
+			paths.reserve(paths.size() + ALLOCN); // alloc in chunks
 		paths.append(cur_path().ok_ref());
 	}
 	return make_ok<Vec<Str>>(move(paths));
@@ -289,7 +289,7 @@ bool DirEnumRecursive::next() {
 	}
 }
 
-Res<Vec<Str>> DirEnumRecursive::all() {
+Res<Vec<Str>> DirEnumRecursive::to_vec() {
 	const size_t ALLOCN = 40; // arbitrary
 	Vec<Str> paths{};
 
@@ -298,7 +298,7 @@ Res<Vec<Str>> DirEnumRecursive::all() {
 			return make_err<Vec<Str>>(cur_path().err_ref());
 		}
 		if (paths.size() == paths.cap())
-			paths.reserve(paths.size() + ALLOCN);
+			paths.reserve(paths.size() + ALLOCN); // alloc in chunks
 		paths.append(cur_path().ok_ref());
 	}
 	return make_ok<Vec<Str>>(move(paths));

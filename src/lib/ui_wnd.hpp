@@ -63,7 +63,7 @@ namespace lib::ui {
 	public:
 		virtual ~BaseDialog() = default;
 		constexpr explicit BaseDialog(WORD dlgId, WORD iconId = 0)
-			: BaseWindow{}, _dlgId{dlgId}, _iconId{iconId}, _hWnd{nullptr}, _isModal{false} { }
+			: BaseWindow{}, _dlgId{dlgId}, _iconId{iconId}, _hWnd{nullptr}, _isModal{false}, _isWaitCursor{false} { }
 
 		BaseDialog(const BaseDialog&) = delete;
 		BaseDialog& operator=(const BaseDialog&) = delete; // non-copyable
@@ -73,6 +73,7 @@ namespace lib::ui {
 		[[nodiscard]] constexpr HWND hwnd() const override { return _hWnd; } // Returns a handle to the dialog.
 		[[nodiscard]] Str wnd_title() const                { return _lib_internal::get_wnd_text(hwnd()); }
 		void set_wnd_title(StrVw title) const              { SetWindowText(hwnd(), title.ptr()); }
+		void set_wait_cursor(bool isWait);
 
 	protected:
 		virtual void on_close()                           { _isModal ? EndDialog(hwnd(), 0) : DestroyWindow(hwnd()); }
@@ -107,6 +108,7 @@ namespace lib::ui {
 		WORD _dlgId, _iconId;
 		HWND _hWnd; // set in WM_INITDIALOG
 		bool _isModal;
+		bool _isWaitCursor;
 
 		friend Res<int> _lib_internal::run_main_dlg(HINSTANCE, int, BaseDialog&, ACCEL*, int);
 		friend Res<void> run_modal_dialog(BaseDialog*, BaseDialog&);
