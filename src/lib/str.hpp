@@ -293,13 +293,13 @@ namespace lib {
 }
 
 namespace _lib_internal {
-	constexpr [[nodiscard]] decltype(auto) fmt_arg(lib::Str &&s)      { return s.ptr(); }
-	constexpr [[nodiscard]] decltype(auto) fmt_arg(const lib::Str &s) { return s.ptr(); }
-	constexpr [[nodiscard]] decltype(auto) fmt_arg(lib::Str &s)       { return s.ptr(); }
-	constexpr [[nodiscard]] decltype(auto) fmt_arg(lib::StrVw view)   { return view.ptr(); }
+	[[nodiscard]] constexpr decltype(auto) fmt_arg(lib::Str &&s)      { return s.ptr(); }
+	[[nodiscard]] constexpr decltype(auto) fmt_arg(const lib::Str &s) { return s.ptr(); }
+	[[nodiscard]] constexpr decltype(auto) fmt_arg(lib::Str &s)       { return s.ptr(); }
+	[[nodiscard]] constexpr decltype(auto) fmt_arg(lib::StrVw view)   { return view.ptr(); }
 
 	template<typename T>
-	constexpr [[nodiscard]] decltype(auto) fmt_arg(T &&arg) { return lib::fwd<T>(arg); }
+	[[nodiscard]] constexpr decltype(auto) fmt_arg(T &&arg) { return lib::fwd<T>(arg); }
 }
 
 /// String utilities.

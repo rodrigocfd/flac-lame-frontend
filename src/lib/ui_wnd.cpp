@@ -166,7 +166,7 @@ void BaseDialog::set_wait_cursor(bool isWait) {
 	_isWaitCursor = isWait;
 }
 
-static [[nodiscard]] bool handle_wm_thread(UINT msg, WPARAM wp, LPARAM lp) {
+[[nodiscard]] static bool handle_wm_thread(UINT msg, WPARAM wp, LPARAM lp) {
 	if (msg == _lib_internal::WM_THREAD && wp == _lib_internal::WM_THREAD) {
 		Ptr<Lambda> pFun{reinterpret_cast<Lambda*>(lp)};
 		pFun->call();

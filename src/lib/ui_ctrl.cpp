@@ -2,7 +2,7 @@
 using namespace lib;
 using namespace ui;
 
-static [[nodiscard]] WORD next_auto_ctrl_id() {
+[[nodiscard]] static WORD next_auto_ctrl_id() {
 	static WORD nextId = 0xdfff; // https://stackoverflow.com/a/18192766
 	return nextId--;
 }

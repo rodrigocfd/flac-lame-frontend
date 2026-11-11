@@ -353,7 +353,7 @@ Res<void> IniFile::load(StrVw filePath) {
 	return make_ok<void>();
 }
 
-static [[nodiscard]] Vec<BYTE> ini_serialize(const Vec<IniFile::Section> &sections, StrVw lineBreak) {
+[[nodiscard]] static Vec<BYTE> ini_serialize(const Vec<IniFile::Section> &sections, StrVw lineBreak) {
 	size_t sz = 0;
 	for (auto &&sec : sections) { // 1st pass counts size
 		sz += 1 + sec.name.len() + 1 + lineBreak.len();

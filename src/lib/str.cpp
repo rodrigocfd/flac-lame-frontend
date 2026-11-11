@@ -377,12 +377,12 @@ void StrVw::dbg() const {
 #endif
 }
 
-static [[nodiscard]] WCHAR upper_ch(WCHAR ch) {
+[[nodiscard]] static WCHAR upper_ch(WCHAR ch) {
 	return static_cast<WCHAR>(
 		reinterpret_cast<ULONG_PTR>(CharUpperW(reinterpret_cast<LPWSTR>(static_cast<ULONG_PTR>(ch)))));
 }
 
-static [[nodiscard]] bool contains_str(const WCHAR *pHaystack, const WCHAR *pNeedle, bool caseInsens) {
+[[nodiscard]] static bool contains_str(const WCHAR *pHaystack, const WCHAR *pNeedle, bool caseInsens) {
 	for (;;) {
 		if (!*pNeedle)
 			return true;
@@ -616,7 +616,7 @@ Str str::fmt_time(const SYSTEMTIME &st, Time format) {
 
 enum class Encoding { unknown, ansi, win_1252, utf8, utf16_be, utf16_le, utf32_be, utf32_le, scsu, bocu1 };
 
-static [[nodiscard]] constexpr bool is_utf8(VecVw<BYTE> src) { // https://stackoverflow.com/a/1031773/6923555
+[[nodiscard]] static constexpr bool is_utf8(VecVw<BYTE> src) { // https://stackoverflow.com/a/1031773/6923555
 	if (src.is_empty())
 		return false;
 
@@ -683,7 +683,7 @@ static [[nodiscard]] constexpr bool is_utf8(VecVw<BYTE> src) { // https://stacko
 	return true;
 }
 
-static [[nodiscard]] constexpr Pair<Encoding, size_t> guess_encoding(VecVw<BYTE> src) {
+[[nodiscard]] static constexpr Pair<Encoding, size_t> guess_encoding(VecVw<BYTE> src) {
 	auto match = [src](VecVw<BYTE> bom) constexpr -> bool {
 		return (src.size() >= bom.size())
 			&& src.sub(0, bom.size()) == bom; // starts with
@@ -733,7 +733,7 @@ static [[nodiscard]] constexpr Pair<Encoding, size_t> guess_encoding(VecVw<BYTE>
 		: Pair{Encoding::ansi, size_t{0}};
 }
 
-static [[nodiscard]] Str parse_ansi(VecVw<BYTE> src) {
+[[nodiscard]] static Str parse_ansi(VecVw<BYTE> src) {
 	Str ret{};
 	if (!src.is_empty()) {
 		ret.buf_resize(src.size());
@@ -748,7 +748,7 @@ static [[nodiscard]] Str parse_ansi(VecVw<BYTE> src) {
 	return ret; // data didn't have a terminating null
 }
 
-static [[nodiscard]] Str parse_encoded(VecVw<BYTE> src, UINT codePage) {
+[[nodiscard]] static Str parse_encoded(VecVw<BYTE> src, UINT codePage) {
 	Str ret{};
 	if (!src.is_empty()) {
 		const int neededLen = MultiByteToWideChar(codePage, 0,
@@ -760,7 +760,7 @@ static [[nodiscard]] Str parse_encoded(VecVw<BYTE> src, UINT codePage) {
 	return ret;
 }
 
-static [[nodiscard]] Str parse_utf16(VecVw<BYTE> src, bool isLE) {
+[[nodiscard]] static Str parse_utf16(VecVw<BYTE> src, bool isLE) {
 	VecVw<WORD> wsrc{reinterpret_cast<const WORD*>(src.ptr()), src.size() / 2}; // will discard an odd byte
 	Str ret{};
 	ret.buf_resize(wsrc.size() + 1); // room for terminating null

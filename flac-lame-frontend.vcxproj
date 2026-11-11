@@ -50,7 +50,7 @@
 		<ClCompile>
 			<ExceptionHandling>false</ExceptionHandling>
 			<WarningLevel>Level4</WarningLevel>
-			<AdditionalOptions>/diagnostics:column /GA /GS /MP /nologo /permissive- /sdl /std:c++20 /we4172 /we4715 /Zc:forScope /Zc:wchar_t %(AdditionalOptions)</AdditionalOptions>
+			<AdditionalOptions>/diagnostics:column /GA /GS /MP /nologo /permissive- /sdl /std:c++23 /we4172 /we4715 /Zc:forScope /Zc:wchar_t %(AdditionalOptions)</AdditionalOptions>
 		</ClCompile>
 		<Link>
 			<AdditionalOptions>/MANIFEST:NO /NOLOGO /SUBSYSTEM:WINDOWS</AdditionalOptions>

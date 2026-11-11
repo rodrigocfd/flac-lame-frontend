@@ -6,7 +6,7 @@
 using namespace lib;
 using namespace ui;
 
-static [[nodiscard]] Pair<int, int> log_pixels() {
+[[nodiscard]] static Pair<int, int> log_pixels() {
 	static int logPixelsX = 0, logPixelsY = 0;
 	if (!logPixelsX) {
 		const HDC hdcScreen = GetDC(nullptr);
@@ -97,7 +97,7 @@ void ui::msg_about(const BaseDialog *pOwner, WORD iconId) {
 }
 
 
-static [[nodiscard]] Vec<COMDLG_FILTERSPEC> build_filter_spec(StrVw pipedFilterSpec, Vec<Str> &cfsBuf) {
+[[nodiscard]] static Vec<COMDLG_FILTERSPEC> build_filter_spec(StrVw pipedFilterSpec, Vec<Str> &cfsBuf) {
 	cfsBuf = pipedFilterSpec.split(L"|");
 	Vec<COMDLG_FILTERSPEC> cfs{};
 	cfs.reserve(cfsBuf.size() / 2);
@@ -336,7 +336,7 @@ ULONG STDMETHODCALLTYPE DropTarget::Impl::Release() {
 	return c;
 }
 
-static [[nodiscard]] Res<Vec<Str>> get_drop_files(IDataObject *pDataObj) {
+[[nodiscard]] static Res<Vec<Str>> get_drop_files(IDataObject *pDataObj) {
 	FORMATETC fetc{
 		.cfFormat = CF_HDROP,
 		.ptd = nullptr,
