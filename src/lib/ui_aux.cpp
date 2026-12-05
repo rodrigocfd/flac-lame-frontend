@@ -81,7 +81,7 @@ void ui::msg_about(const BaseDialog *pOwner, WORD iconId) {
 	const Str cdate = str::to_wide(__DATE__), ctime = str::to_wide(__TIME__);
 	const Str msg = str::fmt(
 		L"%s\n"
-		L"Written in C++20\n"
+		L"Written in C++23\n"
 		L"%s"
 		L"Built %s %s",
 		ver.legalCopyright,
