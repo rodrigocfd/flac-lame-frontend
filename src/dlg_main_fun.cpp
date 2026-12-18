@@ -139,6 +139,23 @@ void DlgMain::rad_click() const {
 }
 
 void DlgMain::btn_run() {
+	vector<wstring> badFiles{};
+	size_t count = _lstFiles.item_count();
+	for (size_t i = 0; i < count; ++i) {
+		wstring filePath = _lstFiles.item(static_cast<int>(i)).text(0);
+		if (!path::exists(filePath) || path::is_dir(filePath))
+			badFiles.emplace_back(filePath);
+	}
+	if (!badFiles.empty()) [[unlikely]] {
+		wstring bigBuf = L"Invalid file(s):";
+		for (auto &&f : badFiles) {
+			bigBuf.push_back(L'\n');
+			bigBuf.append(f);
+		}
+		ui::msg_err(this, L"Cannot run", bigBuf);
+		return;
+	}
+
 	optional<DlgRun::Opts> opts = build_run_opts();
 	if (!opts) [[unlikely]] {
 		return;
