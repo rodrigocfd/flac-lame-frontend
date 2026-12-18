@@ -18,8 +18,8 @@ if not defined VSBUILDROOT (
 
 call "%VSBUILDROOT%\VC\Auxiliary\Build\vcvars64.bat"
 
-set APP="flac-lame-frontend"
-msbuild %APP%.vcxproj /p:Configuration=Release /p:Platform=x64
-move /Y x64_Release\%APP%.exe .\
+for %%I in (.) do set "CURDIR=%%~nxI"
+msbuild %CURDIR%.vcxproj /p:Configuration=Release /p:Platform=x64
+move /Y x64_Release\%CURDIR%.exe .\
 rmdir /S /Q x64_Release
 pause

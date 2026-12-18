@@ -1,30 +1,31 @@
 ﻿#pragma once
-#include "lib/lib.hpp"
+#include <optional>
+#include "windlg/lib.hpp"
 
 namespace convert {
 
-	lib::Res<void> to_wav(
-		lib::StrVw lamePath,
-		lib::StrVw flacPath,
-		lib::StrVw srcFile,
-		lib::Opt<lib::StrVw> destFolder,
+	std::expected<void, std::wstring> to_wav(
+		wd::StrView lamePath,
+		wd::StrView flacPath,
+		wd::StrView srcFile,
+		std::optional<wd::StrView> destFolder,
 		bool delSrc);
 
-	lib::Res<void> to_flac(
-		lib::StrVw lamePath,
-		lib::StrVw flacPath,
-		lib::StrVw srcFile,
-		lib::Opt<lib::StrVw> destFolder,
+	std::expected<void, std::wstring> to_flac(
+		wd::StrView lamePath,
+		wd::StrView flacPath,
+		wd::StrView srcFile,
+		std::optional<wd::StrView> destFolder,
 		bool delSrc,
-		lib::StrVw quality);
+		wd::StrView quality);
 
-	lib::Res<void> to_mp3(
-		lib::StrVw lamePath,
-		lib::StrVw flacPath,
-		lib::StrVw srcFile,
-		lib::Opt<lib::StrVw> destFolder,
+	std::expected<void, std::wstring> to_mp3(
+		wd::StrView lamePath,
+		wd::StrView flacPath,
+		wd::StrView srcFile,
+		std::optional<wd::StrView> destFolder,
 		bool delSrc,
-		lib::StrVw quality,
+		wd::StrView quality,
 		bool isVbr);
 
 }

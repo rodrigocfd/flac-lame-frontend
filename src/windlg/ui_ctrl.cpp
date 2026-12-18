@@ -1,12 +1,10 @@
 ﻿#include "ui_ctrl.hpp"
-using namespace lib;
-using namespace ui;
-
-[[nodiscard]] static WORD next_auto_ctrl_id() {
-	static WORD nextId = 0xdfff; // https://stackoverflow.com/a/18192766
-	return nextId--;
-}
-
+using std::function;
+using std::initializer_list;
+using std::vector;
+using std::wstring;
+using namespace wd;
+using namespace wd::ui;
 
 const BaseNativeCtrl& BaseNativeCtrl::enable(bool doEnable) const {
 	EnableWindow(hwnd(), doEnable);
@@ -19,8 +17,8 @@ const BaseNativeCtrl& BaseNativeCtrl::focus() const {
 }
 
 
-const Button& Button::set_text(StrVw text) const {
-	SetWindowTextW(hwnd(), text.ptr());
+Button& Button::set_text(StrView text) {
+	SetWindowTextW(hwnd(), text.c_str());
 	return *this;
 }
 
@@ -29,23 +27,23 @@ bool CheckBox::is_checked() const {
 	return SendMessageW(hwnd(), BM_GETCHECK, 0, 0) == BST_CHECKED;
 }
 
-const CheckBox& CheckBox::set_check(bool doCheck) const {
+CheckBox& CheckBox::set_check(bool doCheck) {
 	SendMessageW(hwnd(), BM_SETCHECK, doCheck ? BST_CHECKED : BST_UNCHECKED, 0);
 	return *this;
 }
 
-const CheckBox& CheckBox::set_check_and_trigger(bool doCheck) const {
+CheckBox& CheckBox::set_check_and_trigger(bool doCheck) {
 	set_check(doCheck);
 	SendMessageW(parent().hwnd(), WM_COMMAND, MAKEWPARAM(ctrl_id(), BN_CLICKED), reinterpret_cast<LPARAM>(hwnd()));
 	return *this;
 }
 
-const CheckBox& CheckBox::set_text(StrVw text) const {
-	SetWindowTextW(hwnd(), text.ptr());
+CheckBox& CheckBox::set_text(StrView text) {
+	SetWindowTextW(hwnd(), text.c_str());
 	return *this;
 }
 
-const CheckBox& CheckBox::set_text_and_resize(StrVw text) const {
+CheckBox& CheckBox::set_text_and_resize(StrView text) {
 	set_text(text);
 	SIZE sz{};
 	SendMessageW(hwnd(), BCM_GETIDEALSIZE, 0, reinterpret_cast<LPARAM>(&sz));
@@ -54,49 +52,42 @@ const CheckBox& CheckBox::set_text_and_resize(StrVw text) const {
 }
 
 
-ComboBox::Item ComboBox::_add_item(StrVw text) const {
-	const LRESULT idx = SendMessageW(hwnd(), CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(text.ptr()));
-	return Item{*this, static_cast<int>(idx)};
-}
-
-const ComboBox::Item& ComboBox::Item::del() const {
-	SendMessageW(owner().hwnd(), CB_DELETESTRING, _index, 0);
+ComboBox& ComboBox::add(initializer_list<StrView> items) {
+	for (auto &&item : items)
+		SendMessageW(hwnd(), CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(item.c_str()));
 	return *this;
 }
 
-const ComboBox::Item& ComboBox::Item::select() const {
-	SendMessageW(owner().hwnd(), CB_SETCURSEL, _index, 0);
-	return *this;
-}
-
-const ComboBox::Item& ComboBox::Item::set_text(StrVw text) const {
-	const HWND hCmb = owner().hwnd();
-	SendMessageW(hCmb, CB_DELETESTRING, _index, 0);
-	SendMessageW(hCmb, CB_INSERTSTRING, _index, reinterpret_cast<LPARAM>(text.ptr()));
-	return *this;
-}
-
-Str ComboBox::Item::text() const {
-	const HWND hCmb = owner().hwnd();
-	const size_t nChars = SendMessageW(hCmb, CB_GETLBTEXTLEN, _index, 0);
-	Str buf{};
-	buf.buf_resize(nChars + 1);
-	SendMessageW(hCmb, CB_GETLBTEXT, _index, reinterpret_cast<LPARAM>(buf.ptr()));
-	return buf;
-}
-
-
-size_t ComboBox::item_count() const {
-	return SendMessageW(hwnd(), CB_GETCOUNT, 0, 0);
-}
-
-const ComboBox& ComboBox::item_del_all() const {
+ComboBox& ComboBox::clear() {
 	SendMessageW(hwnd(), CB_RESETCONTENT, 0, 0);
 	return *this;
 }
 
-ComboBox::Item ComboBox::item_selected() const {
-	return Item{*this, static_cast<int>(SendMessageW(hwnd(), CB_GETCURSEL, 0, 0))};
+size_t ComboBox::count() const {
+	return SendMessageW(hwnd(), CB_GETCOUNT, 0, 0);
+}
+
+wstring ComboBox::get(size_t index) const {
+	const size_t nChars = SendMessageW(hwnd(), CB_GETLBTEXTLEN, index, 0);
+	wstring buf(nChars + 1, L'\0');
+	SendMessageW(hwnd(), CB_GETLBTEXT, index, reinterpret_cast<LPARAM>(buf.data()));
+	buf.resize(nChars);
+	return buf;
+}
+
+ComboBox& ComboBox::remove(size_t index) {
+	SendMessageW(hwnd(), CB_DELETESTRING, index, 0);
+	return *this;
+}
+
+ComboBox& ComboBox::select(size_t index) {
+	SendMessageW(hwnd(), CB_SETCURSEL, index, 0);
+	return *this;
+}
+
+size_t ComboBox::selected_index() const {
+	LRESULT idx = SendMessageW(hwnd(), CB_GETCURSEL, 0, 0);
+	return idx == CB_ERR ? std::dynamic_extent : static_cast<size_t>(idx);
 }
 
 
@@ -106,33 +97,33 @@ SYSTEMTIME DateTimePicker::time() const {
 	return st;
 }
 
-const DateTimePicker& DateTimePicker::set_time(const SYSTEMTIME &st) const {
+DateTimePicker& DateTimePicker::set_time(const SYSTEMTIME &st) {
 	DateTime_SetSystemtime(hwnd(), GDT_VALID, &st);
 	return *this;
 }
 
-const DateTimePicker& DateTimePicker::set_time(const FILETIME &ft) const {
+DateTimePicker& DateTimePicker::set_time(const FILETIME &ft) {
 	SYSTEMTIME st{};
 	FileTimeToSystemTime(&ft, &st);
 	return set_time(st);
 }
 
 
-Vec<Str> ListView::Col::selected_texts() const {
-	const HWND hLv = owner().hwnd();
-	Vec<Str> texts{};
+vector<wstring> ListView::Col::selected_texts() const {
+	vector<wstring> texts{};
 	texts.reserve(owner().item_selected_count());
 
+	const HWND hLv = owner().hwnd();
 	int idx = -1;
 	for (;;) {
 		idx = ListView_GetNextItem(hLv, idx, LVNI_ALL | LVNI_SELECTED);
 		if (idx == -1) break;
-		texts.append(owner().item(idx).text(_index));
+		texts.emplace_back(owner().item(idx).text(_index));
 	}
 	return texts;
 }
 
-const ListView::Col& ListView::Col::set_align(Align align) const {
+ListView::Col& ListView::Col::set_align(Align align) {
 	const HWND hHeader = ListView_GetHeader(owner().hwnd());
 	HDITEMW hdi{.mask = HDI_FORMAT};
 	Header_GetItem(hHeader, _index, &hdi); // first, retrieve current
@@ -140,11 +131,10 @@ const ListView::Col& ListView::Col::set_align(Align align) const {
 	hdi.fmt &= ~(HDF_CENTER | HDF_LEFT | HDF_RIGHT); // clear all three
 	hdi.fmt |= (static_cast<WORD>(align) & (HDF_LEFT | HDF_CENTER | HDF_RIGHT)); // sanitize
 	Header_SetItem(hHeader, _index, &hdi);
-
 	return *this;
 }
 
-const ListView::Col& ListView::Col::set_arrow(Arrow arrow) const {
+ListView::Col& ListView::Col::set_arrow(Arrow arrow) {
 	const HWND hHeader = ListView_GetHeader(owner().hwnd());
 	const size_t numCols = Header_GetItemCount(hHeader);
 
@@ -157,16 +147,15 @@ const ListView::Col& ListView::Col::set_arrow(Arrow arrow) const {
 			hdi.fmt |= (static_cast<WORD>(arrow) & (HDF_SORTDOWN | HDF_SORTUP)); // sanitize
 		Header_SetItem(hHeader, i, &hdi);
 	}
-
 	return *this;
 }
 
-const ListView::Col& ListView::Col::set_width(UINT width) const {
+ListView::Col& ListView::Col::set_width(UINT width) {
 	ListView_SetColumnWidth(owner().hwnd(), _index, width);
 	return *this;
 }
 
-const ListView::Col& ListView::Col::set_width_to_fill() const {
+ListView::Col& ListView::Col::set_width_to_fill() {
 	const HWND hLv = owner().hwnd();
 	const size_t numCols = Header_GetItemCount(ListView_GetHeader(hLv));
 	if (numCols == 0)
@@ -183,12 +172,13 @@ const ListView::Col& ListView::Col::set_width_to_fill() const {
 	return set_width(rc.right - cxUsed);
 }
 
-Vec<Str> ListView::Col::texts() const {
-	const size_t numItems = owner().item_count();
-	Vec<Str> texts{};
-	texts.reserve(numItems);
-	for (size_t i = 0; i < numItems; ++i)
-		texts.append(move(owner().item(static_cast<int>(i)).text(_index)));
+vector<wstring> ListView::Col::texts() const {
+	size_t num = owner().item_count();
+	vector<wstring> texts{};
+	texts.reserve(num);
+
+	for (size_t i = 0; i < num; ++i)
+		texts.emplace_back(owner().item(static_cast<int>(i)).text(_index));
 	return texts;
 }
 
@@ -196,11 +186,6 @@ UINT ListView::Col::width() const {
 	return ListView_GetColumnWidth(owner().hwnd(), _index);
 }
 
-
-const ListView::Item& ListView::Item::del() const {
-	ListView_DeleteItem(owner().hwnd(), _index);
-	return *this;
-}
 
 const ListView::Item& ListView::Item::focus() const {
 	ListView_SetItemState(owner().hwnd(), _index, LVIS_FOCUSED, LVIS_FOCUSED);
@@ -228,12 +213,17 @@ bool ListView::Item::is_visible() const {
 	return ListView_IsItemVisible(owner().hwnd(), _index);
 }
 
+ListView::Item& ListView::Item::remove() {
+	ListView_DeleteItem(owner().hwnd(), _index);
+	return *this;
+}
+
 const ListView::Item& ListView::Item::select(bool doSelect) const {
 	ListView_SetItemState(owner().hwnd(), _index, doSelect ? LVIS_SELECTED : 0, LVIS_SELECTED);
 	return *this;
 }
 
-const ListView::Item& ListView::Item::set_icon(int iconIndex) const {
+ListView::Item& ListView::Item::set_icon(int iconIndex) {
 	LVITEMW lvi{
 		.mask = LVIF_IMAGE,
 		.iItem = _index,
@@ -243,24 +233,23 @@ const ListView::Item& ListView::Item::set_icon(int iconIndex) const {
 	return *this;
 }
 
-const ListView::Item& ListView::Item::set_text(int col, StrVw text) const {
-	ListView_SetItemText(owner().hwnd(), _index, col, const_cast<LPWSTR>(text.ptr()));
+ListView::Item& ListView::Item::set_text(int col, StrView text) {
+	ListView_SetItemText(owner().hwnd(), _index, col, const_cast<LPWSTR>(text.c_str()));
 	return *this;
 }
 
-Str ListView::Item::text(int col) const {
+wstring ListView::Item::text(int col) const {
 	const HWND hLv = owner().hwnd();
-	UINT curBufSz = static_cast<UINT>(Str{}.buf_cap()); // start on the stack
-	Str buf{};
+	UINT curBufSz = static_cast<UINT>(wstring{}.capacity());
+	wstring buf{};
 
 	for (;;) {
-		buf.clear();
-		buf.buf_resize(curBufSz);
+		buf.resize(curBufSz);
 
 		LVITEMW lvi{
 			.mask = LVIF_TEXT,
 			.iSubItem = static_cast<int>(col),
-			.pszText = buf.ptr(),
+			.pszText = buf.data(),
 			.cchTextMax = static_cast<int>(curBufSz),
 		};
 
@@ -269,11 +258,11 @@ Str ListView::Item::text(int col) const {
 		recvChars += 1; // plus terminating null count
 
 		if (recvChars < curBufSz) { // to break, must have at least 1 char gap
-			buf.buf_resize(recvChars);
+			buf.resize(recvChars - 1);
 			return buf;
 		}
 
-		curBufSz += 40; // increase buffer size to try again
+		curBufSz += 40; // double the buffer size to try again
 	}
 }
 
@@ -294,93 +283,6 @@ const ListView::Item& ListView::Item::_raw_set_data(LPARAM value) const {
 	};
 	ListView_SetItem(owner().hwnd(), &lvi);
 	return *this;
-}
-
-
-static int raw_add_col(HWND hLv, StrVw text, UINT width) {
-	LVCOLUMNW lvc{
-		.mask = LVCF_TEXT | LVCF_WIDTH,
-		.cx = static_cast<int>(width),
-		.pszText = const_cast<LPWSTR>(text.ptr()),
-	};
-	return ListView_InsertColumn(hLv, 0xffff, &lvc); // insert as the last column
-}
-
-const ListView& ListView::col_add(StrVw text, UINT width) const {
-	raw_add_col(hwnd(), text, width);
-	return *this;
-}
-
-const ListView& ListView::col_add(StrVw text, UINT width, Align align) const {
-	int idx = raw_add_col(hwnd(), text, width);
-	if (align != Align::left)
-		Col{*this, idx}.set_align(align);
-	return *this;
-}
-
-size_t ListView::col_count() const {
-	return Header_GetItemCount(ListView_GetHeader(hwnd()));
-}
-
-ListView::Item ListView::item_add(StrVw text, int iconIndex) const {
-	LVITEMW lvi{
-		.mask = LVIF_TEXT | static_cast<UINT>(iconIndex > -1 ? LVIF_IMAGE : 0),
-		.iItem = 0x0fff'ffff, // insert as the last item
-		.pszText = const_cast<LPWSTR>(text.ptr()),
-		.iImage = iconIndex,
-	};
-	return Item{*this, ListView_InsertItem(hwnd(), &lvi)};
-}
-
-size_t ListView::item_count() const {
-	return ListView_GetItemCount(hwnd());
-}
-
-const ListView& ListView::item_del_all() const {
-	ListView_DeleteAllItems(hwnd());
-	return *this;
-}
-
-const ListView& ListView::item_del_selected() const {
-	for (;;) {
-		const int idxFound = ListView_GetNextItem(hwnd(), -1, LVNI_ALL | LVNI_SELECTED); // always search first one
-		if (idxFound == -1)
-			break;
-		Item{*this, idxFound}.del();
-	}
-	return *this;
-}
-
-ListView::Item ListView::item_focused() const {
-	return Item{*this, ListView_GetNextItem(hwnd(), -1, LVNI_ALL | LVNI_FOCUSED)};
-}
-
-const ListView& ListView::item_select_all(bool doSelect) const {
-	const HWND hLv = hwnd();
-	const bool isSingleSel = GetWindowLongPtrW(hLv, GWL_STYLE) & LVS_SINGLESEL;
-	if (!isSingleSel) [[likely]] {
-		ListView_SetItemState(hLv, -1, doSelect ? LVIS_SELECTED : 0, LVIS_SELECTED);
-	}
-	return *this;
-}
-
-Vec<ListView::Item> ListView::item_selected() const {
-	const HWND hLv = hwnd();
-	Vec<Item> items{};
-	items.reserve(item_selected_count());
-
-	int idx = -1;
-	for (;;) {
-		idx = ListView_GetNextItem(hLv, idx, LVNI_ALL | LVNI_SELECTED);
-		if (idx == -1)
-			break;
-		items.append({*this, idx});
-	}
-	return items;
-}
-
-size_t ListView::item_selected_count() const {
-	return ListView_GetSelectedCount(hwnd());
 }
 
 static void lv_context_menu(HWND hLv, HMENU hMenu, POINT coords, bool hasCtrl, bool hasShift) {
@@ -455,14 +357,14 @@ static LRESULT CALLBACK lv_subclass_proc(HWND hLv, UINT uMsg,
 	return DefSubclassProc(hLv, uMsg, wp, lp);
 }
 
-const ListView& ListView::_raw_activate_mods(HMENU hMenu) const {
+ListView& ListView::_raw_activate_mods(HMENU hMenu) {
 	static UINT idSubclass = 1;
 	DWORD_PTR param = reinterpret_cast<DWORD_PTR>(hMenu);
 	SetWindowSubclass(hwnd(), lv_subclass_proc, idSubclass++, param);
 	return *this;
 }
 
-const ListView& ListView::_raw_set_image_list(const ImageList &il, DWORD lvsil) const {
+ListView& ListView::_raw_set_image_list(const ImageList &il, DWORD lvsil) {
 #ifdef _DEBUG
 	if (!(GetWindowLongPtrW(hwnd(), GWL_STYLE) & LVS_SHAREIMAGELISTS)) [[unlikely]] {
 		MessageBoxW(parent().hwnd(), L"ListView doesn't have LVS_SHAREIMAGELISTS.", L"Bad list view.", MB_ICONERROR);
@@ -472,7 +374,7 @@ const ListView& ListView::_raw_set_image_list(const ImageList &il, DWORD lvsil) 
 	return *this;
 }
 
-ListView::Item ListView::_raw_item_find(StrVw text, int col, bool caseInsensitive) const {
+ListView::Item ListView::_raw_item_find(StrView text, int col, bool caseInsensitive) const {
 	const size_t numItems = item_count();
 	const size_t numCols = col_count();
 
@@ -480,7 +382,7 @@ ListView::Item ListView::_raw_item_find(StrVw text, int col, bool caseInsensitiv
 		const Item itemI{*this, static_cast<int>(i)};
 		if (col >= 0) { // check only under a specific column
 			if (caseInsensitive) {
-				if (text.eq_i(itemI.text(col)))
+				if (str::eq_i(text, itemI.text(col)))
 					return itemI;
 			} else {
 				if (text == itemI.text(col))
@@ -489,7 +391,7 @@ ListView::Item ListView::_raw_item_find(StrVw text, int col, bool caseInsensitiv
 		} else { // check under all cols
 			for (int c = 0; c < numCols; ++c) {
 				if (caseInsensitive) {
-					if (text.eq_i(itemI.text(c)))
+					if (str::eq_i(text, itemI.text(c)))
 						return itemI;
 				} else {
 					if (text == itemI.text(c))
@@ -501,8 +403,134 @@ ListView::Item ListView::_raw_item_find(StrVw text, int col, bool caseInsensitiv
 	return Item{*this, -1};
 }
 
-const ListView& ListView::_set_lvs_ex(DWORD exStyle) const {
+ListView& ListView::_set_lvs_ex(DWORD exStyle) {
 	ListView_SetExtendedListViewStyleEx(hwnd(), exStyle, exStyle);
+	return *this;
+}
+
+
+static int raw_add_col(HWND hLv, StrView text, UINT width) {
+	LVCOLUMNW lvc{
+		.mask = LVCF_TEXT | LVCF_WIDTH,
+		.cx = static_cast<int>(width),
+		.pszText = const_cast<LPWSTR>(text.c_str()),
+	};
+	return ListView_InsertColumn(hLv, 0xffff, &lvc); // insert as the last column
+}
+
+ListView& ListView::col_add(StrView text, UINT width) {
+	raw_add_col(hwnd(), text, width);
+	return *this;
+}
+
+ListView& ListView::col_add(StrView text, UINT width, Align align) {
+	int idx = raw_add_col(hwnd(), text, width);
+	if (align != Align::left)
+		Col{*this, idx}.set_align(align);
+	return *this;
+}
+
+size_t ListView::col_count() const {
+	return Header_GetItemCount(ListView_GetHeader(hwnd()));
+}
+
+ListView::Item ListView::item_add(StrView text, int iconIndex) {
+	LVITEMW lvi{
+		.mask = LVIF_TEXT | static_cast<UINT>(iconIndex > -1 ? LVIF_IMAGE : 0),
+		.iItem = 0x0fff'ffff, // insert as the last item
+		.pszText = const_cast<LPWSTR>(text.c_str()),
+		.iImage = iconIndex,
+	};
+	return Item{*this, ListView_InsertItem(hwnd(), &lvi)};
+}
+
+size_t ListView::item_count() const {
+	return ListView_GetItemCount(hwnd());
+}
+
+ListView::Item ListView::item_focused() const {
+	return Item{*this, ListView_GetNextItem(hwnd(), -1, LVNI_ALL | LVNI_FOCUSED)};
+}
+
+ListView& ListView::item_remove_all() {
+	ListView_DeleteAllItems(hwnd());
+	return *this;
+}
+
+ListView& ListView::item_remove_selected() {
+	const HWND hLv = hwnd();
+	for (;;) {
+		const int idxFound = ListView_GetNextItem(hLv, -1, LVNI_ALL | LVNI_SELECTED);
+		if (idxFound == -1)
+			break;
+		Item{*this, idxFound}.remove();
+	}
+	return *this;
+}
+
+const ListView& ListView::item_select_all(bool doSelect) const {
+	const HWND hLv = hwnd();
+	const bool isSingleSel = GetWindowLongPtrW(hLv, GWL_STYLE) & LVS_SINGLESEL;
+	if (!isSingleSel) [[likely]] {
+		ListView_SetItemState(hLv, -1, doSelect ? LVIS_SELECTED : 0, LVIS_SELECTED);
+	}
+	return *this;
+}
+
+vector<ListView::Item> ListView::item_selected() const {
+	vector<Item> items{};
+	items.reserve(item_selected_count());
+
+	const HWND hLv = hwnd();
+	int idx = -1;
+	for (;;) {
+		idx = ListView_GetNextItem(hLv, idx, LVNI_ALL | LVNI_SELECTED);
+		if (idx == -1) break;
+		items.emplace_back(item(idx));
+	}
+	return items;
+}
+
+size_t ListView::item_selected_count() const {
+	return ListView_GetSelectedCount(hwnd());
+}
+
+ListView& ListView::item_sort(function<int(Item, Item)> cmpFun) {
+	struct Nfo final {
+		const ListView &lv;
+		function<int(Item, Item)> cmpFun;
+	};
+	Nfo nfo{.lv = *this, .cmpFun = std::move(cmpFun)};
+
+	ListView_SortItemsEx(hwnd(), [](LPARAM idxA, LPARAM idxB, LPARAM lp) -> int { // receives indexes
+		auto pNfo = reinterpret_cast<const Nfo*>(lp);
+		return (pNfo->cmpFun)(
+			Item{pNfo->lv, static_cast<int>(idxA)},
+			Item{pNfo->lv, static_cast<int>(idxB)} );
+	}, &nfo);
+	return *this;
+}
+
+ListView& ListView::item_sort(initializer_list<SortCriterion> criteria) {
+	item_sort([this, criteria](Item a, Item b) -> int {
+		for (auto &&cond : criteria) {
+			int cmp = 0;
+			switch (cond.sort) {
+				case Sort::asc:    cmp = a.text(cond.index).compare(b.text(cond.index)); break;
+				case Sort::desc:   cmp = b.text(cond.index).compare(a.text(cond.index)); break;
+				case Sort::asc_i:  cmp = str::cmp_i(a.text(cond.index), b.text(cond.index)); break;
+				case Sort::desc_i: cmp = str::cmp_i(b.text(cond.index), a.text(cond.index));
+			}
+			if (cmp)
+				return cmp; // no need to compare next col
+		}
+		return 0; // all cols equal for the 2 items being compared
+	});
+
+	const SortCriterion crit0 = *criteria.begin();
+	const Arrow arrow = (crit0.sort == Sort::asc || crit0.sort == Sort::asc_i) // 1st item will dictate it
+		? Arrow::asc : Arrow::desc;
+	Col{*this, crit0.index}.set_arrow(arrow); // courtesy: set the col arrow
 	return *this;
 }
 
@@ -539,23 +567,23 @@ ProgressBar& ProgressBar::set_pos(int newPos) {
 	return *this;
 }
 
-const ProgressBar& ProgressBar::set_range(int minVal, int maxVal) const {
+ProgressBar& ProgressBar::set_range(int minVal, int maxVal) {
 	SendMessageW(hwnd(), PBM_SETRANGE32, minVal, maxVal);
 	return *this;
 }
 
-const ProgressBar& ProgressBar::set_state(State state) const {
+ProgressBar& ProgressBar::set_state(State state) {
 	SendMessageW(hwnd(), PBM_SETSTATE, static_cast<LPARAM>(state), 0);
 	return *this;
 }
 
 
-const Static& Static::set_text(StrVw text) const {
-	SetWindowTextW(hwnd(), text.ptr());
+Static& Static::set_text(StrView text) {
+	SetWindowTextW(hwnd(), text.c_str());
 	return *this;
 }
 
-const Static& Static::set_text_and_resize(StrVw text) const {
+Static& Static::set_text_and_resize(StrView text) {
 	set_text(text); // TODO: remove accel ampersands
 
 	const HWND hwndDesktop = GetDesktopWindow();
@@ -567,20 +595,20 @@ const Static& Static::set_text_and_resize(StrVw text) const {
 	const HFONT hSysFont = CreateFontIndirectW(&ncm.lfMenuFont);
 	const HFONT hPrevFont = reinterpret_cast<HFONT>(SelectObject(hdcClone, hSysFont));
 
-	Str text2{text};
-	text2.trim_spaces();
-	const bool isTextEmpty = text2.is_empty();
+	wstring text2{text.sv()};
+	str::trim_spaces(text2);
+	const bool isTextEmpty = text2.empty();
 	if (isTextEmpty)
 		text2 = L"Pj"; // placeholder to get height
 
 	SIZE bounds{};
-	GetTextExtentPoint32W(hdcClone, text2.ptr(), static_cast<int>(text2.len()), &bounds);
+	GetTextExtentPoint32W(hdcClone, text2.c_str(), static_cast<int>(text2.length()), &bounds);
 	if (isTextEmpty)
 		bounds.cx = 0; // if no text was given, return just the height
 
-	if (text2.find(L'\n') != NPOS) { // multi-line, height must be recalculated
+	if (text2.find(L'\n') != wstring::npos) { // multi-line, height must be recalculated
 		RECT rc{};
-		DrawTextW(hdcClone, text2.ptr(), static_cast<int>(text2.len()), &rc, DT_CALCRECT | DT_EDITCONTROL);
+		DrawTextW(hdcClone, text2.c_str(), static_cast<int>(text2.length()), &rc, DT_CALCRECT | DT_EDITCONTROL);
 		bounds.cx = rc.right;
 		bounds.cy = rc.bottom;
 	}
@@ -595,23 +623,28 @@ const Static& Static::set_text_and_resize(StrVw text) const {
 }
 
 
-const StatusBar::Part& StatusBar::Part::set_text(StrVw text) const {
+StatusBar::Part& StatusBar::Part::set_text(StrView text) {
 	SendMessageW(owner().hwnd(), SB_SETTEXTW,
 		MAKEWPARAM(MAKEWORD(_index, 0), 0),
-		reinterpret_cast<LPARAM>(text.ptr()));
+		reinterpret_cast<LPARAM>(text.c_str()));
 	return *this;
 }
 
-Str StatusBar::Part::text() const {
+wstring StatusBar::Part::text() const {
 	const HWND hSb = owner().hwnd();
 	const WORD len = LOWORD(static_cast<DWORD>(SendMessageW(hSb, SB_GETTEXTLENGTHW, _index, 0)));
 
-	Str buf{};
-	buf.buf_resize(len + 1);
-	SendMessageW(hSb, SB_GETTEXTW, _index, reinterpret_cast<LPARAM>(buf.ptr()));
+	wstring buf(len + 1, L'\0');
+	SendMessageW(hSb, SB_GETTEXTW, _index, reinterpret_cast<LPARAM>(buf.data()));
+	buf.resize(len);
 	return buf;
 }
 
+
+[[nodiscard]] static constexpr WORD next_auto_ctrl_id() {
+	static WORD nextId = 0xdfff; // https://stackoverflow.com/a/18192766
+	return nextId--;
+}
 
 StatusBar::StatusBar(const BaseDialog *pParent, WORD ctrlId)
 	: BaseNativeCtrl{pParent, (ctrlId > 0) ? ctrlId : next_auto_ctrl_id()}
@@ -623,7 +656,7 @@ StatusBar& StatusBar::resize_to_parent(WPARAM wp, LPARAM lp) {
 		return *this;
 
 	SendMessageW(hwnd(), WM_SIZE, 0, 0); // tell status bar to fit parent
-	if (_partsData.is_empty())
+	if (_partsData.empty())
 		return *this;
 
 	int totalWeight = 0; // total weight of all flex parts
@@ -643,8 +676,7 @@ StatusBar& StatusBar::resize_to_parent(WPARAM wp, LPARAM lp) {
 		else
 			cxTotal -= (cxVariable / totalWeight) * _partsData[i].resizeWeight;
 	}
-	SendMessageW(hwnd(), SB_SETPARTS, _rightEdges.size(), reinterpret_cast<LPARAM>(_rightEdges.ptr()));
-
+	SendMessageW(hwnd(), SB_SETPARTS, _rightEdges.size(), reinterpret_cast<LPARAM>(_rightEdges.data()));
 	return *this;
 }
 
@@ -659,8 +691,8 @@ StatusBar& StatusBar::_raw_add_part(int sizePixels, int resizeWeight) {
 			parent().hwnd(), reinterpret_cast<HMENU>(ctrl_id()), hInst, nullptr);
 	}
 
-	_partsData.append({sizePixels, resizeWeight});
-	_rightEdges.append(0);
+	_partsData.emplace_back(sizePixels, resizeWeight);
+	_rightEdges.emplace_back(0);
 
 	RECT rcParent{};
 	GetClientRect(parent().hwnd(), &rcParent);

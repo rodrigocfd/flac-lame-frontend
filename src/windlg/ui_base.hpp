@@ -1,24 +1,23 @@
 ﻿#pragma once
-#include "sys.hpp"
+#include <functional>
+#include "str.hpp"
 
-namespace lib::ui {
-	class BaseWindow;
+/// User interface wrappers.
+namespace wd::ui {
 	class BaseDialog;
 	struct BaseControlOpts;
 	class BaseControl;
 }
 
-namespace _lib_internal {
+namespace _wd_internal {
 	inline constexpr UINT WM_THREAD           = WM_APP + 0x3fff;
 	inline constexpr UINT WM_DROPTARGET_ENTER = WM_APP + 0x3ffe;
 	inline constexpr UINT WM_DROPTARGET_DROP  = WM_APP + 0x3ffd;
 
-	[[nodiscard]] lib::Str get_wnd_text(HWND hWnd);
-	lib::Res<int> run_main_dlg(HINSTANCE hInst, int cmdShow, lib::ui::BaseDialog &dlg, ACCEL *pAccTbl, int nAccTbl);
+	[[nodiscard]] std::wstring get_wnd_text(HWND hWnd);
 }
 
-/// User interface machinery.
-namespace lib::ui {
+namespace wd::ui {
 
 	/// An accelerator table entry, passed to run_main_dialog(). Has the same layout of ACCEL struct.
 	struct Acc final {
@@ -39,17 +38,13 @@ namespace lib::ui {
 	};
 
 	/// Runs the main window, blocking until it's closed.
-	template<size_t N>
-	Res<int> run_main_dialog(HINSTANCE hInst, int cmdShow, BaseDialog &dlg, Acc (&&accelTable)[N]) { return _lib_internal::run_main_dlg(hInst, cmdShow, dlg, reinterpret_cast<ACCEL*>(accelTable), N); }
-
-	/// Runs the main window, blocking until it's closed.
-	inline Res<int> run_main_dialog(HINSTANCE hInst, int cmdShow, BaseDialog &dlg) { return _lib_internal::run_main_dlg(hInst, cmdShow, dlg, nullptr, 0); }
+	int run_main_dialog(HINSTANCE hInst, int cmdShow, BaseDialog &dlg, std::initializer_list<Acc> accelTable = {});
 
 	/// Runs the modal window, blocking until it's closed.
-	Res<void> run_modal_dialog(BaseDialog *pOwner, BaseDialog &dlg);
+	void run_modal_dialog(BaseDialog *pOwner, BaseDialog &dlg);
 
 	/// Creates the custom control.
-	Res<void> create_custom_control(BaseDialog *pParent, BaseControl &ctrl, BaseControlOpts &&opts);
+	void create_custom_control(BaseDialog *pParent, BaseControl &ctrl, BaseControlOpts &&opts);
 
 	/// Base class to any window.
 	class BaseWindow {
@@ -70,38 +65,28 @@ namespace lib::ui {
 		BaseDialog(BaseDialog&&) = delete;
 		BaseDialog& operator=(BaseDialog&&) = delete; // non-movable
 
-		[[nodiscard]] constexpr HWND hwnd() const override { return _hWnd; } // Returns a handle to the dialog.
-		[[nodiscard]] Str wnd_title() const                { return _lib_internal::get_wnd_text(hwnd()); }
-		void set_wnd_title(StrVw title) const              { SetWindowText(hwnd(), title.ptr()); }
+		[[nodiscard]] constexpr HWND hwnd() const override { return _hWnd; }
+		[[nodiscard]] std::wstring wnd_title() const       { return _wd_internal::get_wnd_text(hwnd()); }
+		void set_wnd_title(StrView title)                  { SetWindowTextW(hwnd(), title.c_str()); }
 		void set_wait_cursor(bool isWait);
 
 	protected:
-		virtual void on_close()                           { _isModal ? EndDialog(hwnd(), 0) : DestroyWindow(hwnd()); }
-		virtual bool on_command(WORD id, WORD code)       { (void)id; (void)code; return false; }
-		virtual void on_destroy()                         { if (!_isModal) PostQuitMessage(0); }
-		virtual bool on_drag_enter(const Vec<Str> &files) { (void)files; return false; }
-		virtual void on_drag_drop(const Vec<Str> &files)  { (void)files; }
-		virtual bool on_get_min_max_info(MINMAXINFO &mmi) { (void)mmi; return false; }
-		virtual bool on_init_dialog()                     { return true; }
-		virtual void on_init_menu_popup(HMENU hMenu)      { (void)hMenu; }
-		virtual bool on_notify(NMHDR &nm)                 { (void)nm; return false; }
-		virtual void on_size(WORD req, SIZE sz)           { (void)req; (void)sz; }
-
-		/// Runs the function in the original UI thread, synchronously. Useful to update the UI from a spawned thread.
-		/// `[]() -> void { }`
-		template<typename F>
-		void ui_thread(F &&fun) const {
-			Ptr<Lambda> pFun = make_ptr<Lambda>(move(fun));
-			SendMessageW(hwnd(), _lib_internal::WM_THREAD, _lib_internal::WM_THREAD,
-				reinterpret_cast<LPARAM>(pFun.leak()));
-		}
+		virtual void on_close()                                            { _isModal ? EndDialog(hwnd(), 0) : DestroyWindow(hwnd()); }
+		virtual bool on_command(WORD id, WORD code)                        { (void)id; (void)code; return false; }
+		virtual void on_destroy()                                          { if (!_isModal) PostQuitMessage(0); }
+		virtual bool on_drag_enter(const std::vector<std::wstring> &files) { (void)files; return false; }
+		virtual void on_drag_drop(const std::vector<std::wstring> &files)  { (void)files; }
+		virtual bool on_get_min_max_info(MINMAXINFO &mmi)                  { (void)mmi; return false; }
+		virtual bool on_init_dialog()                                      { return true; }
+		virtual void on_init_menu_popup(HMENU hMenu)                       { (void)hMenu; }
+		virtual bool on_notify(NMHDR &nm)                                  { (void)nm; return false; }
+		virtual void on_size(WORD req, SIZE sz)                            { (void)req; (void)sz; }
 
 		/// Calls EnableItem() for multiple controls.
-		template<size_t N>
-		void enable_ctrls(bool doEnable, WORD (&&ctrlIds)[N]) const {
-			for (auto &&ctrlId : ctrlIds)
-				EnableWindow(GetDlgItem(hwnd(), ctrlId), doEnable);
-		}
+		void enable_ctrls(bool doEnable, std::initializer_list<WORD> ctrlIds) const;
+
+		/// Runs the function in the original UI thread, synchronously. Useful to update the UI from a spawned thread.
+		void ui_thread(std::function<void()> f) const;
 
 	private:
 		static INT_PTR CALLBACK _raw_dlg_proc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp);
@@ -110,8 +95,8 @@ namespace lib::ui {
 		bool _isModal;
 		bool _isWaitCursor;
 
-		friend Res<int> _lib_internal::run_main_dlg(HINSTANCE, int, BaseDialog&, ACCEL*, int);
-		friend Res<void> run_modal_dialog(BaseDialog*, BaseDialog&);
+		friend int run_main_dialog(HINSTANCE, int, BaseDialog&, std::initializer_list<Acc>);
+		friend void run_modal_dialog(BaseDialog*, BaseDialog&);
 	};
 
 	/// Options to create a custom control.
@@ -140,19 +125,17 @@ namespace lib::ui {
 		BaseControl& operator=(BaseControl&&) = delete; // non-movable
 
 		[[nodiscard]] constexpr HWND hwnd() const override { return _hWnd; } // Returns a handle to the control.
-
 	protected:
 		virtual void on_create()                         { }
 		virtual void on_context_menu(POINT pt)           { (void)pt; }
 		virtual void on_l_button_down(WORD vk, POINT pt) { (void)vk; (void)pt; }
 		virtual void on_paint()                          { _no_paint(); }
-
 	private:
 		static LRESULT CALLBACK _raw_wnd_proc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp);
 		void _no_paint();
 		HWND _hWnd; // set in WM_CREATE
 
-		friend Res<void> create_custom_control(BaseDialog *pParent, BaseControl &ctrl, BaseControlOpts &&opts);
+		friend void create_custom_control(BaseDialog*, BaseControl&, BaseControlOpts&&);
 	};
 
 }

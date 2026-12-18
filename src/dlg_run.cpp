@@ -1,15 +1,15 @@
 ﻿#include "dlg_run.hpp"
 #include "convert.hpp"
-namespace str = lib::str;
-namespace ui = lib::ui;
-using lib::Opt;
-using lib::Res;
-using lib::Str;
-using lib::StrVw;
+using std::expected;
+using std::optional;
+using std::vector;
+using std::wstring;
+namespace str = wd::str;
+namespace ui = wd::ui;
 
 bool DlgRun::on_init_dialog() {
-	if (Res<void> res = _taskbar.co_create_instance(CLSID_TaskbarList); !res) [[unlikely]] {
-		ui::msg_err(this, L"Internal error", L"Failed to instantiate TaskbarList:\n" + res.err_ref());
+	if (auto res = _taskbar.co_create_instance(CLSID_TaskbarList); !res) [[unlikely]] {
+		ui::msg_err(this, L"Internal error", L"Failed to instantiate TaskbarList:\n" + res.error());
 		return false;
 	}
 	_taskbar->SetProgressState(GetWindow(hwnd(), GW_OWNER), TBPF_NORMAL);
@@ -18,8 +18,8 @@ bool DlgRun::on_init_dialog() {
 	set_wait_cursor(true);
 	_watch.restart();
 
-	for (size_t i = 0; i < lib::min(_opts.files.size(), _opts.numThreads); ++i) {
-		lib::run_new_thread([this]() -> void {
+	for (size_t i = 0; i < std::min(_opts.files.size(), _opts.numThreads); ++i) {
+		wd::run_new_thread([this]() -> void {
 			next_file_async();
 		});
 	}
@@ -36,17 +36,26 @@ void DlgRun::next_file_async() {
 	if (idxCurFile >= _opts.files.size()) // no more files to process
 		return;
 
-	const Str &file = _opts.files[idxCurFile];
-	Opt<StrVw> vwDestFolder = _opts.destFolder.map_ref<StrVw>([](const Str &s) { return s; });
+	const wstring &file = _opts.files[idxCurFile];
+	optional<wd::StrView> vwDestFolder = _opts.destFolder ? _opts.destFolder : std::nullopt;
+	expected<void, wstring> ret{};
+
 	switch (_opts.target) {
 	case Target::mp3:
-		convert::to_mp3(_opts.lamePath, _opts.flacPath, file, vwDestFolder, _opts.delSrc, _opts.quality, _opts.isVbr);
+		ret = convert::to_mp3(_opts.lamePath, _opts.flacPath, file, vwDestFolder, _opts.delSrc, _opts.quality, _opts.isVbr);
 		break;
 	case Target::flac:
-		convert::to_flac(_opts.lamePath, _opts.flacPath, file, vwDestFolder, _opts.delSrc, _opts.quality);
+		ret = convert::to_flac(_opts.lamePath, _opts.flacPath, file, vwDestFolder, _opts.delSrc, _opts.quality);
 		break;
 	case Target::wav:
-		convert::to_wav(_opts.lamePath, _opts.flacPath, file, vwDestFolder, _opts.delSrc);
+		ret = convert::to_wav(_opts.lamePath, _opts.flacPath, file, vwDestFolder, _opts.delSrc);
+	}
+
+	{
+		std::lock_guard lock{_errorsMutex};
+		if (!ret) [[unlikely]] {
+			_errors.emplace_back(std::move(ret.error()));
+		}
 	}
 
 	size_t numFilesDoneNow = ++_numFilesDone;
@@ -54,9 +63,23 @@ void DlgRun::next_file_async() {
 		ui_thread([this]() -> void {
 			visual_progress(_opts.files.size());
 			set_wait_cursor(false);
-			ui::msg_ok(this, L"File(s) finished",
-				str::fmt(L"%u file(s) converted successfully in %s.", _opts.files.size(), _watch.ellapsed_fmt()));
-			_taskbar->SetProgressState(GetWindow(hwnd(), GW_OWNER), TBPF_NOPROGRESS);
+
+			if (_errors.empty()) [[likely]] {
+				ui::msg_ok(this, L"File(s) finished",
+					str::fmt(L"%u file(s) converted successfully in %s.", _opts.files.size(), _watch.ellapsed_fmt()));
+				_taskbar->SetProgressState(GetWindow(hwnd(), GW_OWNER), TBPF_NOPROGRESS);
+			} else [[unlikely]] {
+				_taskbar->SetProgressState(GetWindow(hwnd(), GW_OWNER), TBPF_ERROR);
+				wstring longMsg{};
+				longMsg.reserve(20 + _errors.size() * 20); // arbitrary
+				longMsg = str::fmt(L"%u error(s) happened:\n\n", _errors.size());
+				for (auto &&err : _errors)
+					longMsg.append(err);
+				ui::msg_ok(this, L"File(s) finished",
+					str::fmt(L"%u file(s) converted successfully in %s.", _opts.files.size(), _watch.ellapsed_fmt()));
+				_taskbar->SetProgressState(GetWindow(hwnd(), GW_OWNER), TBPF_NOPROGRESS);
+			}
+
 			EndDialog(hwnd(), 0); // considers that all other threads will be already terminated
 		});
 	} else {

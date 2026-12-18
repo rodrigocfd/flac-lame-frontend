@@ -1,33 +1,55 @@
-﻿#include "ui_wnd.hpp"
+﻿#include "ui_base.hpp"
 #include <VersionHelpers.h>
 #include <CommCtrl.h>
 #include <Uxtheme.h>
 #include <vsstyle.h>
-using namespace lib;
-using namespace ui;
+using std::expected;
+using std::function;
+using std::initializer_list;
+using std::unexpected;
+using std::vector;
+using std::wstring_view;
+using std::wstring;
+using namespace wd;
+using namespace wd::ui;
 
 #ifdef _MSC_VER
 #pragma comment(lib, "comctl32.lib")
 #endif
 
-Str _lib_internal::get_wnd_text(HWND hWnd) {
+struct ThreadPack final {
+	function<void()> f;
+};
+
+wstring _wd_internal::get_wnd_text(HWND hWnd) {
 	const size_t nChars = GetWindowTextLengthW(hWnd);
-	Str buf{};
-	buf.buf_resize(nChars + 1);
-	GetWindowTextW(hWnd, buf.ptr(), static_cast<int>(nChars) + 1);
+	wstring buf{};
+	buf.resize(nChars + 1);
+	GetWindowTextW(hWnd, buf.data(), static_cast<int>(nChars) + 1);
+	buf.resize(nChars); // trim terminating null
 	return buf;
 }
 
-Res<int> _lib_internal::run_main_dlg(HINSTANCE hInst, int cmdShow, BaseDialog &dlg, ACCEL *pAccTbl, int nAccTbl) {
+
+static void show_err_msg(const WCHAR *funcName, DWORD errCode) {
+	MessageBoxW(nullptr,
+		str::fmt(L"%s failed:\n%s", funcName, str::fmt_err(errCode, true)).c_str(),
+		L"UI creation error", MB_ICONERROR);
+}
+
+int ui::run_main_dialog(HINSTANCE hInst, int cmdShow, BaseDialog &dlg, initializer_list<Acc> accelTable) {
 	struct AccelTable final {
 		~AccelTable() { if (hAccel) DestroyAcceleratorTable(hAccel); }
 		HACCEL hAccel = nullptr;
 	} internalAcc{};
 
-	if (nAccTbl) {
-		internalAcc.hAccel = CreateAcceleratorTableW(pAccTbl, nAccTbl);
+	if (!accelTable.empty()) {
+		internalAcc.hAccel = CreateAcceleratorTableW(
+			const_cast<ACCEL*>(reinterpret_cast<const ACCEL*>(accelTable.begin())),
+			static_cast<int>(accelTable.size()));
 		if (!internalAcc.hAccel) [[unlikely]] {
-			return make_err<int>(L"CreateAcceleratorTable failed.\n" + str::fmt_err(GetLastError(), true));
+			show_err_msg(L"CreateAcceleratorTable", GetLastError());
+			return -1;
 		}
 	}
 
@@ -43,24 +65,28 @@ Res<int> _lib_internal::run_main_dlg(HINSTANCE hInst, int cmdShow, BaseDialog &d
 				// Do nothing: Wine doesn't support SetUserObjectInformation for now.
 				// https://bugs.winehq.org/show_bug.cgi?id=54951
 			}
-			return make_err<int>(L"SetUserObjectInformation failed.\n" + str::fmt_err(err, true));
+			show_err_msg(L"SetUserObjectInformation", err);
+			return -1;
 		}
 	}
 
 	CreateDialogParamW(hInst, MAKEINTRESOURCEW(dlg._dlgId), // hWnd member is set in WM_INITDIALOG
 		nullptr, BaseDialog::_raw_dlg_proc, reinterpret_cast<LPARAM>(&dlg));
 	if (!dlg.hwnd()) [[unlikely]] {
-		return make_err<int>(L"CreateDialogParam failed.\n" + str::fmt_err(GetLastError(), true));
+		show_err_msg(L"CreateDialogParam", GetLastError());
+		return -1;
 	}
 
 	if (dlg._iconId) [[likely]] {
 		HANDLE hIcon16 = LoadImageW(hInst, MAKEINTRESOURCEW(dlg._iconId), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR);
 		if (!hIcon16) [[unlikely]] {
-			return make_err<int>(L"LoadImage 16x16 failed.\n" + str::fmt_err(GetLastError(), true));
+			show_err_msg(L"LoadImage 16x16", GetLastError());
+			return -1;
 		}
 		HANDLE hIcon32 = LoadImageW(hInst, MAKEINTRESOURCEW(dlg._iconId), IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR);
 		if (!hIcon32) [[unlikely]] {
-			return make_err<int>(L"LoadImage 32x32 failed.\n" + str::fmt_err(GetLastError(), true));
+			show_err_msg(L"LoadImage 32x32", GetLastError());
+			return -1;
 		}
 		SendMessageW(dlg.hwnd(), WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(hIcon16));
 		SendMessageW(dlg.hwnd(), WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(hIcon32));
@@ -73,7 +99,8 @@ Res<int> _lib_internal::run_main_dlg(HINSTANCE hInst, int cmdShow, BaseDialog &d
 	for (;;) {
 		BOOL ret = GetMessageW(&msg, nullptr, 0, 0);
 		if (ret == -1) {
-			return make_err<int>(L"GetMessage failed.\n" + str::fmt_err(GetLastError(), true));
+			show_err_msg(L"GetMessage", GetLastError());
+			return -1;
 		} else if (!ret) {
 			// WM_QUIT was sent, gracefully terminate the program, wParam is the program exit code.
 			// https://learn.microsoft.com/en-us/windows/win32/winmsg/using-messages-and-message-queues
@@ -97,22 +124,21 @@ Res<int> _lib_internal::run_main_dlg(HINSTANCE hInst, int cmdShow, BaseDialog &d
 		TranslateMessage(&msg);
 		DispatchMessageW(&msg);
 	}
-	return make_ok<int>(static_cast<int>(msg.wParam)); // can be used as program return value
+	return static_cast<int>(msg.wParam); // can be used as program return value
 }
 
-Res<void> ui::run_modal_dialog(BaseDialog *pOwner, BaseDialog &dlg) {
+void ui::run_modal_dialog(BaseDialog *pOwner, BaseDialog &dlg) {
 	dlg._isModal = true;
 	INT_PTR ret = DialogBoxParamW(
 		reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(pOwner->hwnd(), GWLP_HINSTANCE)),
 		MAKEINTRESOURCEW(dlg._dlgId), pOwner->hwnd(), BaseDialog::_raw_dlg_proc,
 		reinterpret_cast<LPARAM>(&dlg));
 	if (ret == -1) [[unlikely]] {
-		return make_err<void>(L"DialogBoxParam failed.\n" + str::fmt_err(GetLastError(), true));
+		show_err_msg(L"DialogBoxParam", GetLastError());
 	}
-	return make_ok<void>();
 }
 
-Res<void> ui::create_custom_control(BaseDialog *pParent, BaseControl &ctrl, BaseControlOpts &&opts) {
+void ui::create_custom_control(BaseDialog *pParent, BaseControl &ctrl, BaseControlOpts &&opts) {
 	HINSTANCE hInst = reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(pParent->hwnd(), GWLP_HINSTANCE));
 	WNDCLASSEXW wcx{
 		.cbSize = sizeof(WNDCLASSEXW),
@@ -123,7 +149,7 @@ Res<void> ui::create_custom_control(BaseDialog *pParent, BaseControl &ctrl, Base
 		.hbrBackground = reinterpret_cast<HBRUSH>(static_cast<UINT_PTR>(opts.bgColor) + 1),
 	};
 
-	Str className{};
+	wstring className{};
 	if (opts.className) {
 		className = opts.className;
 	} else {
@@ -132,7 +158,7 @@ Res<void> ui::create_custom_control(BaseDialog *pParent, BaseControl &ctrl, Base
 			wcx.hInstance, wcx.hIcon, wcx.hIconSm,
 			wcx.hbrBackground, wcx.hIconSm, wcx.lpszMenuName);
 	}
-	wcx.lpszClassName = className.ptr();
+	wcx.lpszClassName = className.c_str();
 
 	ATOM atom = RegisterClassExW(&wcx);
 	if (!atom) {
@@ -141,23 +167,24 @@ Res<void> ui::create_custom_control(BaseDialog *pParent, BaseControl &ctrl, Base
 			// https://devblogs.microsoft.com/oldnewthing/20150429-00/?p=44984
 			// https://devblogs.microsoft.com/oldnewthing/20041011-00/?p=37603
 			// Retrieve atom from existing window class.
-			atom = static_cast<ATOM>(GetClassInfoExW(hInst, className.ptr(), &wcx));
+			atom = static_cast<ATOM>(GetClassInfoExW(hInst, className.c_str(), &wcx));
 			if (!atom) [[unlikely]] {
-				return make_err<void>(L"GetClassInfoEx failed.\n" + str::fmt_err(GetLastError(), true));
+				show_err_msg(L"GetClassInfoEx", GetLastError());
+				return;
 			}
 		} else [[unlikely]] {
-			return make_err<void>(L"RegisterClassEx failed.\n" + str::fmt_err(err, true));
+			show_err_msg(L"RegisterClassEx", GetLastError());
+			return;
 		}
 	}
 
 	CreateWindowExW(opts.wndExStyle | (opts.border ? WS_EX_CLIENTEDGE : 0),
-		className.ptr(), nullptr, opts.wndStyle,
+		className.c_str(), nullptr, opts.wndStyle,
 		opts.position.x, opts.position.y, opts.size.cx, opts.size.cy,
 		pParent->hwnd(), reinterpret_cast<HMENU>(opts.ctrlId), hInst, reinterpret_cast<LPVOID>(&ctrl));
 	if (!ctrl.hwnd()) [[unlikely]] {
-		return make_err<void>(L"CreateWindowEx failed.\n" + str::fmt_err(GetLastError(), true));
+		show_err_msg(L"CreateWindowEx", GetLastError());
 	}
-	return make_ok<void>();
 }
 
 
@@ -166,10 +193,21 @@ void BaseDialog::set_wait_cursor(bool isWait) {
 	_isWaitCursor = isWait;
 }
 
+void BaseDialog::enable_ctrls(bool doEnable, initializer_list<WORD> ctrlIds) const {
+	for (auto &&ctrlId : ctrlIds)
+		EnableWindow(GetDlgItem(hwnd(), ctrlId), doEnable);
+}
+
+void BaseDialog::ui_thread(function<void()> f) const {
+	auto pPack = new ThreadPack{std::move(f)};
+	SendMessageW(hwnd(), _wd_internal::WM_THREAD, _wd_internal::WM_THREAD, reinterpret_cast<LPARAM>(pPack));
+}
+
 [[nodiscard]] static bool handle_wm_thread(UINT msg, WPARAM wp, LPARAM lp) {
-	if (msg == _lib_internal::WM_THREAD && wp == _lib_internal::WM_THREAD) {
-		Ptr<Lambda> pFun{reinterpret_cast<Lambda*>(lp)};
-		pFun->call();
+	if (msg == _wd_internal::WM_THREAD && wp == _wd_internal::WM_THREAD) {
+		auto pPack = reinterpret_cast<ThreadPack*>(lp);
+		pPack->f();
+		delete pPack;
 		return true;
 	}
 	return false;
@@ -201,16 +239,16 @@ INT_PTR CALLBACK BaseDialog::_raw_dlg_proc(HWND hWnd, UINT msg, WPARAM wp, LPARA
 					return TRUE;
 				}
 				break;
-			case _lib_internal::WM_DROPTARGET_ENTER:
-				if (wp == _lib_internal::WM_DROPTARGET_ENTER) [[likely]] {
-					const Vec<Str> *pFiles = reinterpret_cast<const Vec<Str>*>(lp);
+			case _wd_internal::WM_DROPTARGET_ENTER:
+				if (wp == _wd_internal::WM_DROPTARGET_ENTER) [[likely]] {
+					auto pFiles = reinterpret_cast<const vector<wstring>*>(lp);
 					SetWindowLongPtrW(hWnd, DWLP_MSGRESULT, pSelf->on_drag_enter(*pFiles));
 					return TRUE;
 				}
 				break;
-			case _lib_internal::WM_DROPTARGET_DROP:
-				if (wp == _lib_internal::WM_DROPTARGET_DROP) [[likely]] {
-					const Vec<Str> *pFiles = reinterpret_cast<const Vec<Str>*>(lp);
+			case _wd_internal::WM_DROPTARGET_DROP:
+				if (wp == _wd_internal::WM_DROPTARGET_DROP) [[likely]] {
+					auto pFiles = reinterpret_cast<const vector<wstring>*>(lp);
 					pSelf->on_drag_drop(*pFiles);
 					return TRUE;
 				}

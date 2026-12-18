@@ -1,26 +1,29 @@
 ﻿#pragma once
-#include "lib/lib.hpp"
+#include <atomic>
+#include <mutex>
+#include <optional>
+#include "windlg/lib.hpp"
 #include <ShObjIdl.h>
 #include "ids.hpp"
 
-class DlgRun final : public lib::ui::BaseDialog {
+class DlgRun final : public wd::ui::BaseDialog {
 public:
 	enum class Target { mp3, flac, wav };
 
 	struct Opts final {
-		const lib::Str lamePath, flacPath;
-		const lib::Vec<lib::Str> files;
-		const lib::Opt<lib::Str> destFolder;
+		const std::wstring lamePath, flacPath;
+		const std::vector<std::wstring> files;
+		const std::optional<std::wstring> destFolder;
 		const Target target;
 		const bool delSrc;
 		const bool isVbr;
-		const lib::Str quality;
+		const std::wstring quality;
 		const size_t numThreads;
 	};
 
-	explicit DlgRun(Opts &&opts) :
-		BaseDialog{id::DLG_RUN}, _opts{lib::move(opts)}, _taskbar{},
-			_idxNextFile{0}, _numFilesDone{0}, _watch{} { }
+	explicit DlgRun(Opts &&opts) : BaseDialog{id::DLG_RUN},
+			_opts{std::move(opts)}, _taskbar{},
+			_idxNextFile{0}, _numFilesDone{0}, _errorsMutex{}, _errors{}, _watch{} { }
 
 private:
 	bool on_init_dialog() override;
@@ -29,11 +32,13 @@ private:
 	void next_file_async();
 	void visual_progress(size_t numFilesDone);
 
-	lib::ui::Static      _lblStatus{this, id::LBL_STATUS};
-	lib::ui::ProgressBar _proStatus{this, id::PRO_STATUS};
+	wd::ui::Static      _lblStatus{this, id::LBL_STATUS};
+	wd::ui::ProgressBar _proStatus{this, id::PRO_STATUS};
 
 	Opts _opts;
-	lib::ComPtr<ITaskbarList3> _taskbar;
-	lib::AtomicSizet _idxNextFile, _numFilesDone;
-	lib::StopWatch _watch;
+	wd::ComPtr<ITaskbarList3> _taskbar;
+	std::atomic<size_t> _idxNextFile, _numFilesDone;
+	std::mutex _errorsMutex;
+	std::vector<std::wstring> _errors;
+	wd::StopWatch _watch;
 };

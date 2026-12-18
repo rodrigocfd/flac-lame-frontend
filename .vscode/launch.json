@@ -7,7 +7,7 @@
 			"request": "launch",
 			"program": "${workspaceFolder}\\x64_Debug\\${workspaceFolderBasename}.exe",
 			"args": [],
-			"visualizerFile": "${workspaceFolder}/src/lib/lib.natvis",
+			"visualizerFile": "${workspaceFolder}/src/windlg/windlg.natvis",
 			"stopAtEntry": false,
 			"cwd": "${workspaceFolder}",
 			"environment": [],
