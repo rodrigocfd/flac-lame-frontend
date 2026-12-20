@@ -143,7 +143,7 @@ ListView::Col& ListView::Col::set_arrow(Arrow arrow) {
 		Header_GetItem(hHeader, i, &hdi); // first, retrieve current
 
 		hdi.fmt &= ~(HDF_SORTDOWN | HDF_SORTUP); // clear all two
-		if (i == _index) // only the targeted column will have the flag set
+		if (i == static_cast<size_t>(_index)) // only the targeted column will have the flag set
 			hdi.fmt |= (static_cast<WORD>(arrow) & (HDF_SORTDOWN | HDF_SORTUP)); // sanitize
 		Header_SetItem(hHeader, i, &hdi);
 	}
@@ -163,7 +163,7 @@ ListView::Col& ListView::Col::set_width_to_fill() {
 
 	UINT cxUsed = 0;
 	for (size_t i = 0; i < numCols; ++i) {
-		if (i != _index)
+		if (i != static_cast<size_t>(_index))
 			cxUsed += ListView_GetColumnWidth(hLv, i); // retrieve cx of each column, but us
 	}
 
@@ -389,12 +389,12 @@ ListView::Item ListView::_raw_item_find(StrView text, int col, bool caseInsensit
 					return itemI;
 			}
 		} else { // check under all cols
-			for (int c = 0; c < numCols; ++c) {
+			for (size_t c = 0; c < numCols; ++c) {
 				if (caseInsensitive) {
-					if (str::eq_i(text, itemI.text(c)))
+					if (str::eq_i(text, itemI.text(static_cast<int>(c))))
 						return itemI;
 				} else {
-					if (text == itemI.text(c))
+					if (text == itemI.text(static_cast<int>(c)))
 						return itemI;
 				}
 			}

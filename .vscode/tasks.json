@@ -5,16 +5,22 @@
 /** Keyboard shortcuts for keybindings.json:
 [
 	{
+		"key": "f6",
+		"command": "workbench.action.tasks.runTask",
+		"args": "MSBuild Win32 Debug",
+		// "when": "editorLangId == 'cpp' || editorLangId == 'c'",
+	},
+	{
 		"key": "f7",
 		"command": "workbench.action.tasks.runTask",
-		"args": "MSBuild debug x64",
-		"when": "editorLangId == 'cpp' || editorLangId == 'c'",
+		"args": "MSBuild x64 Debug",
+		// "when": "editorLangId == 'cpp' || editorLangId == 'c'",
 	},
 	{
 		"key": "f8",
 		"command": "workbench.action.tasks.runTask",
 		"args": "MSBuild clean",
-		"when": "editorLangId == 'cpp' || editorLangId == 'c'",
+		// "when": "editorLangId == 'cpp' || editorLangId == 'c'",
 	},
 ]
 */
@@ -22,40 +28,40 @@
 	"version": "2.0.0",
 	"tasks": [
 		// --- Win32 builds ---
-		// {
-		// 	"type": "cppbuild",
-		// 	"label": "MSBuild debug Win32",
-		// 	"command": "msbuild.exe",
-		// 	"args": [
-		// 		"${workspaceFolder}\\${workspaceFolderBasename}.vcxproj",
-		//			"/clp:ForceConsoleColor",
-		// 		"/p:Configuration=Debug",
-		// 		"/p:Platform=Win32"
-		// 	],
-		// 	"options":        { "cwd": "${workspaceFolder}" },
-		// 	"problemMatcher": [ "$msCompile" ],
-		// 	"group":          { "kind": "build", "isDefault": true },
-		// 	"presentation":   { "clear": true },
-		// },
-		// {
-		// 	"type": "cppbuild",
-		// 	"label": "MSBuild release Win32",
-		// 	"command": "msbuild.exe",
-		// 	"args": [
-		// 		"${workspaceFolder}\\${workspaceFolderBasename}.vcxproj",
-		//			"/clp:ForceConsoleColor",
-		// 		"/p:Configuration=Release",
-		// 		"/p:Platform=Win32"
-		// 	],
-		// 	"options":        { "cwd": "${workspaceFolder}" },
-		// 	"problemMatcher": [ "$msCompile" ],
-		// 	"group":          { "kind": "build" },
-		// 	"presentation":   { "clear": true },
-		// },
+		{
+			"type": "cppbuild",
+			"label": "MSBuild Win32 Debug",
+			"command": "msbuild.exe",
+			"args": [
+				"${workspaceFolder}\\${workspaceFolderBasename}.vcxproj",
+				"/clp:ForceConsoleColor",
+				"/p:Configuration=Debug",
+				"/p:Platform=Win32"
+			],
+			"options":        { "cwd": "${workspaceFolder}" },
+			"problemMatcher": [ "$msCompile" ],
+			"group":          { "kind": "build", "isDefault": true },
+			"presentation":   { "clear": true },
+		},
+		{
+			"type": "cppbuild",
+			"label": "MSBuild Win32 Release",
+			"command": "msbuild.exe",
+			"args": [
+				"${workspaceFolder}\\${workspaceFolderBasename}.vcxproj",
+				"/clp:ForceConsoleColor",
+				"/p:Configuration=Release",
+				"/p:Platform=Win32"
+			],
+			"options":        { "cwd": "${workspaceFolder}" },
+			"problemMatcher": [ "$msCompile" ],
+			"group":          { "kind": "build" },
+			"presentation":   { "clear": true },
+		},
 		// --- x64 builds ---
 		{
 			"type": "cppbuild",
-			"label": "MSBuild debug x64", // preferred shortcut: F7
+			"label": "MSBuild x64 Debug", // preferred shortcut: F7
 			"command": "msbuild.exe",
 			"args": [
 				"${workspaceFolder}\\${workspaceFolderBasename}.vcxproj",
@@ -70,7 +76,7 @@
 		},
 		{
 			"type": "cppbuild",
-			"label": "MSBuild release x64",
+			"label": "MSBuild x64 Release",
 			"command": "msbuild.exe",
 			"args": [
 				"${workspaceFolder}\\${workspaceFolderBasename}.vcxproj",
@@ -83,17 +89,17 @@
 			"group":          { "kind": "build" },
 			"presentation":   { "clear": true },
 		},
-		// --- Clean ---
+		// --- Remove all output directories ---
 		{
-			"type": "cppbuild",
+			"type": "shell",
 			"label": "MSBuild clean", // preferred shortcut: F8
-			"command": "msbuild.exe",
-			"args": [
-				"${workspaceFolder}\\${workspaceFolderBasename}.vcxproj",
-				"/clp:ForceConsoleColor",
-				"/t:Clean"
-			],
-			"options":        { "cwd": "${workspaceFolder}" },
+			"command": "for %D in (Win32_Debug Win32_Release x64_Debug x64_Release) do @if exist \"%D\" rmdir /s /q \"%D\"",
+			"options": {
+				"shell": {
+					"executable": "cmd.exe",
+					"args": ["/d", "/c"]
+				}
+			},
 			"problemMatcher": [ "$msCompile" ],
 			"group":          { "kind": "build" },
 			"presentation":   { "clear": true },

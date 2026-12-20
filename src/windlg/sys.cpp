@@ -134,7 +134,7 @@ expected<size_t, DWORD> File::size() const {
 	if (!GetFileSizeEx(_hFile, &sz)) [[unlikely]] {
 		return unexpected{GetLastError()};
 	}
-	return sz.QuadPart;
+	return static_cast<size_t>(sz.QuadPart);
 }
 
 expected<FILETIME, DWORD> File::time_created() const {

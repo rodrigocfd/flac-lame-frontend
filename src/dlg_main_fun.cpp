@@ -276,7 +276,7 @@ optional<DlgRun::Opts> DlgMain::build_run_opts() const {
 		quality = _cmbFlac.text(); // text is quality setting itself
 	}
 
-	const size_t maxThreads = std::stoull(_cmbNumThreads.text());
+	const size_t maxThreads = str::to_size_t(_cmbNumThreads.text());
 	const size_t numFiles = files.size();
 
 	DlgRun::Opts opts{

@@ -156,6 +156,7 @@ namespace wd::str {
 	std::wstring& to_upper(std::wstring &s);
 	[[nodiscard]] WCHAR to_lower(WCHAR ch);
 	[[nodiscard]] WCHAR to_upper(WCHAR ch);
+	[[nodiscard]] size_t to_size_t(StrView s, size_t base = 10);
 	[[nodiscard]] std::vector<BYTE> to_utf8_blob(const std::wstring &s, bool writeBom = false);
 	[[nodiscard]] std::wstring to_wide(std::string_view s);
 	std::wstring& trim_left(std::wstring &s, StrView anyChars);

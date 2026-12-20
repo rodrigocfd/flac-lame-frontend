@@ -339,6 +339,10 @@ WCHAR str::to_upper(WCHAR ch) {
 		reinterpret_cast<ULONG_PTR>(CharUpperW(reinterpret_cast<LPWSTR>(static_cast<ULONG_PTR>(ch)))));
 }
 
+size_t str::to_size_t(StrView s, size_t base) {
+	return static_cast<size_t>(std::stoull(s.c_str(), nullptr, static_cast<int>(base)));
+}
+
 vector<BYTE> str::to_utf8_blob(const wstring &s, bool writeBom) {
 	vector<BYTE> buf{};
 	if (!s.empty()) {
