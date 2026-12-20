@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "windlg/lib.hpp"
+#include "windlg/lib.h"
 
 namespace id {
 	inline constexpr WORD ICO_BURGUNDY = 101;

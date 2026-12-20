@@ -1,5 +1,5 @@
-﻿#include "ui_comm.hpp"
-#include "sys.hpp"
+﻿#include "ui_comm.h"
+#include "sys.h"
 #include <shellapi.h>
 #include <ShObjIdl.h>
 using std::expected;

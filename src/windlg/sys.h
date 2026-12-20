@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "str.hpp"
+#include "str.h"
 #include <process.h>
 
 namespace wd {

@@ -9,9 +9,9 @@
 /// WinDlg namespace.
 namespace wd { }
 
-#include "com.hpp"
-#include "str.hpp"
-#include "sys.hpp"
-#include "ui_base.hpp"
-#include "ui_comm.hpp"
-#include "ui_ctrl.hpp"
+#include "com.h"
+#include "str.h"
+#include "sys.h"
+#include "ui_base.h"
+#include "ui_comm.h"
+#include "ui_ctrl.h"

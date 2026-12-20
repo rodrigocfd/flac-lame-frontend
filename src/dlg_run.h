@@ -2,9 +2,9 @@
 #include <atomic>
 #include <mutex>
 #include <optional>
-#include "windlg/lib.hpp"
+#include "windlg/lib.h"
 #include <ShObjIdl.h>
-#include "ids.hpp"
+#include "ids.h"
 
 class DlgRun final : public wd::ui::BaseDialog {
 public:

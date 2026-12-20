@@ -1,5 +1,5 @@
 ﻿#include <memory>
-#include "dlg_main.hpp"
+#include "dlg_main.h"
 using std::optional;
 using std::vector;
 using std::wstring;

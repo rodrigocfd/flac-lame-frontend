@@ -1,5 +1,5 @@
 #include <crtdbg.h>
-#include "dlg_main.hpp"
+#include "dlg_main.h"
 using std::vector;
 using std::wstring;
 namespace path = wd::path;

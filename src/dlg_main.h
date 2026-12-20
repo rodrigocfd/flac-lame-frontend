@@ -1,7 +1,7 @@
 ﻿#pragma once
-#include "windlg/lib.hpp"
-#include "ids.hpp"
-#include "dlg_run.hpp"
+#include "windlg/lib.h"
+#include "ids.h"
+#include "dlg_run.h"
 
 class DlgMain final : public wd::ui::BaseDialog {
 public:

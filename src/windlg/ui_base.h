@@ -1,6 +1,6 @@
 ﻿#pragma once
 #include <functional>
-#include "str.hpp"
+#include "str.h"
 
 /// User interface wrappers.
 namespace wd::ui {

@@ -1,5 +1,5 @@
-﻿#include "dlg_run.hpp"
-#include "convert.hpp"
+﻿#include "dlg_run.h"
+#include "convert.h"
 using std::expected;
 using std::optional;
 using std::vector;

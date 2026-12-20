@@ -1,6 +1,6 @@
 ﻿#pragma once
 #include <optional>
-#include "windlg/lib.hpp"
+#include "windlg/lib.h"
 
 namespace convert {
 
