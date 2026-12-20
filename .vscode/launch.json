@@ -12,7 +12,7 @@
 			"cwd": "${workspaceFolder}",
 			"environment": [],
 			"console": "integratedTerminal",
-			"preLaunchTask": "MSBuild debug x64"
+			"preLaunchTask": "MSBuild x64 Debug"
 		}
 	]
 }

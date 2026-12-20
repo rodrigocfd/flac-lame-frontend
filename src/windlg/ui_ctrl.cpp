@@ -1,6 +1,7 @@
 ﻿#include "ui_ctrl.h"
 using std::function;
 using std::initializer_list;
+using std::span;
 using std::vector;
 using std::wstring;
 using namespace wd;
@@ -53,6 +54,12 @@ CheckBox& CheckBox::set_text_and_resize(StrView text) {
 
 
 ComboBox& ComboBox::add(initializer_list<StrView> items) {
+	for (auto &&item : items)
+		SendMessageW(hwnd(), CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(item.c_str()));
+	return *this;
+}
+
+ComboBox& ComboBox::add(span<const StrView> items) {
 	for (auto &&item : items)
 		SendMessageW(hwnd(), CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(item.c_str()));
 	return *this;

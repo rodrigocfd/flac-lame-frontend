@@ -52,6 +52,7 @@ namespace wd::ui {
 
 		ComboBox& add(StrView item)             { return add({item}); }
 		ComboBox& add(std::initializer_list<StrView> items);
+		ComboBox& add(std::span<const StrView> items);
 		ComboBox& clear();
 		[[nodiscard]] size_t count() const;
 		[[nodiscard]] std::wstring get(size_t index) const;

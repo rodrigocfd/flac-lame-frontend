@@ -59,7 +59,7 @@
 	<!-- Compiler and linker, global -->
 	<ItemDefinitionGroup>
 		<ClCompile>
-			<ExceptionHandling>false</ExceptionHandling>
+			<!-- <ExceptionHandling>false</ExceptionHandling> -->
 			<WarningLevel>Level4</WarningLevel>
 			<AdditionalOptions>/diagnostics:column /GA /GS /MP /nologo /permissive- /sdl /std:c++23 /we4172 /we4715 /Zc:forScope /Zc:wchar_t %(AdditionalOptions)</AdditionalOptions>
 		</ClCompile>
