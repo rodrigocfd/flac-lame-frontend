@@ -292,129 +292,6 @@ const ListView::Item& ListView::Item::_raw_set_data(LPARAM value) const {
 	return *this;
 }
 
-static void lv_context_menu(HWND hLv, HMENU hMenu, POINT coords, bool hasCtrl, bool hasShift) {
-	const HWND hParent = GetParent(hLv);
-	if (coords.x != -1 && coords.y != -1) { // fired by a right-click
-		ScreenToClient(hLv, &coords); // now relative to listview
-		LVHITTESTINFO hti{.pt = coords};
-		const int idxOver = ListView_HitTest(hLv, &hti);
-		if (idxOver == -1) { // no item was right-clicked
-			ListView_SetItemState(hLv, -1, 0, LVIS_SELECTED); // deselect all
-		} else if (!hasCtrl && !hasShift) {
-			ListView_SetItemState(hLv, idxOver, LVIS_SELECTED | LVIS_FOCUSED,
-				LVIS_SELECTED | LVIS_FOCUSED); // if not yet
-		}
-		PostMessageW(hParent, WM_NEXTDLGCTL, // because a right-click won't set the focus by itself
-			reinterpret_cast<WPARAM>(hLv), MAKELPARAM(TRUE, 0));
-	} else { // fired by the context meny key or Shift+F10
-		const int idxFocus = ListView_GetNextItem(hLv, -1, LVNI_ALL | LVNI_FOCUSED);
-		if (idxFocus != -1 && ListView_IsItemVisible(hLv, idxFocus)) {
-			RECT rc{};
-			ListView_GetItemRect(hLv, idxFocus, &rc, LVIR_BOUNDS);
-			coords = {.x = rc.left + 16, .y = rc.top + (rc.bottom - rc.top) / 2};
-		} else { // no item is focused and visible
-			coords = {.x = 6, .y = 10}; // arbitrary coordinates
-		}
-	}
-
-	Menu{hMenu}.show_at_point(coords, hParent, hLv);
-}
-
-static LRESULT CALLBACK lv_subclass_proc(HWND hLv, UINT uMsg,
-	WPARAM wp, LPARAM lp, UINT_PTR idSubclass, DWORD_PTR refData)
-{
-	HMENU hMenu = reinterpret_cast<HMENU>(refData);
-
-	if (uMsg == WM_KEYDOWN && wp == 'A') {
-		const bool hasCtrl = GetKeyState(VK_CONTROL) & 0x8000;
-		if (hasCtrl) {
-			ListView_SetItemState(hLv, -1, LVIS_SELECTED, LVIS_SELECTED); // Ctrl+A will select all items
-		}
-	} else if (uMsg == WM_CONTEXTMENU && hMenu) { // right click, context menu key or Shift+F10
-		const bool hasCtrl = GetKeyState(VK_CONTROL) & 0x8000;
-		const bool hasShift = GetKeyState(VK_SHIFT) & 0x8000;
-		const POINT screenCoords{
-			.x = static_cast<short>(LOWORD(lp)),
-			.y = static_cast<short>(HIWORD(lp)),
-		};
-		lv_context_menu(hLv, hMenu, screenCoords, hasCtrl, hasShift);
-	} else if (uMsg == WM_GETDLGCODE) {
-		if (lp && wp == VK_RETURN) { // Enter key
-			const WORD ctrlId = static_cast<WORD>(GetDlgCtrlID(hLv));
-			NMLVKEYDOWN lvkd{
-				.hdr{
-					.hwndFrom = hLv,
-					.idFrom = ctrlId,
-					.code = LVN_KEYDOWN,
-				},
-				.wVKey = VK_RETURN,
-			};
-			SendMessageW(GetAncestor(hLv, GA_ROOT), WM_NOTIFY, ctrlId, reinterpret_cast<LPARAM>(&lvkd)); // forward to parent
-			return DefSubclassProc(hLv, WM_GETDLGCODE, wp, lp); // dlgcSystem
-		}
-	} else if (uMsg == WM_NOTIFY) {
-		auto pHdr = reinterpret_cast<NMHDR*>(lp); // note: not const!
-		if (pHdr->code >= HDN_GETDISPINFO && pHdr->code <= HDN_BEGINDRAG) { // all HDN messages
-			pHdr->idFrom = GetDlgCtrlID(hLv); // dangerous games: replace Header ID with ListView's, easier for DLGPROC
-			SendMessageW(GetAncestor(hLv, GA_ROOT), WM_NOTIFY, wp, lp); // simply forward to parent
-		}
-	} else if (uMsg == WM_NCDESTROY) {
-		RemoveWindowSubclass(hLv, lv_subclass_proc, idSubclass);
-	}
-	return DefSubclassProc(hLv, uMsg, wp, lp);
-}
-
-ListView& ListView::_raw_activate_mods(HMENU hMenu) {
-	static UINT idSubclass = 1;
-	DWORD_PTR param = reinterpret_cast<DWORD_PTR>(hMenu);
-	SetWindowSubclass(hwnd(), lv_subclass_proc, idSubclass++, param);
-	return *this;
-}
-
-ListView& ListView::_raw_set_image_list(const ImageList &il, DWORD lvsil) {
-#ifdef _DEBUG
-	if (!(GetWindowLongPtrW(hwnd(), GWL_STYLE) & LVS_SHAREIMAGELISTS)) [[unlikely]] {
-		MessageBoxW(parent().hwnd(), L"ListView doesn't have LVS_SHAREIMAGELISTS.", L"Bad list view.", MB_ICONERROR);
-	}
-#endif
-	ListView_SetImageList(hwnd(), il.himglist(), lvsil);
-	return *this;
-}
-
-ListView::Item ListView::_raw_item_find(StrView text, int col, bool caseInsensitive) const {
-	const size_t numItems = item_count();
-	const size_t numCols = col_count();
-
-	for (size_t i = 0; i < numItems; ++i) {
-		const Item itemI{*this, static_cast<int>(i)};
-		if (col >= 0) { // check only under a specific column
-			if (caseInsensitive) {
-				if (str::eq_i(text, itemI.text(col)))
-					return itemI;
-			} else {
-				if (text == itemI.text(col))
-					return itemI;
-			}
-		} else { // check under all cols
-			for (size_t c = 0; c < numCols; ++c) {
-				if (caseInsensitive) {
-					if (str::eq_i(text, itemI.text(static_cast<int>(c))))
-						return itemI;
-				} else {
-					if (text == itemI.text(static_cast<int>(c)))
-						return itemI;
-				}
-			}
-		}
-	}
-	return Item{*this, -1};
-}
-
-ListView& ListView::_set_lvs_ex(DWORD exStyle) {
-	ListView_SetExtendedListViewStyleEx(hwnd(), exStyle, exStyle);
-	return *this;
-}
-
 
 static int raw_add_col(HWND hLv, StrView text, UINT width) {
 	LVCOLUMNW lvc{
@@ -538,6 +415,129 @@ ListView& ListView::item_sort(initializer_list<SortCriterion> criteria) {
 	const Arrow arrow = (crit0.sort == Sort::asc || crit0.sort == Sort::asc_i) // 1st item will dictate it
 		? Arrow::asc : Arrow::desc;
 	Col{*this, crit0.index}.set_arrow(arrow); // courtesy: set the col arrow
+	return *this;
+}
+
+static void lv_context_menu(HWND hLv, HMENU hMenu, POINT coords, bool hasCtrl, bool hasShift) {
+	const HWND hParent = GetParent(hLv);
+	if (coords.x != -1 && coords.y != -1) { // fired by a right-click
+		ScreenToClient(hLv, &coords); // now relative to listview
+		LVHITTESTINFO hti{.pt = coords};
+		const int idxOver = ListView_HitTest(hLv, &hti);
+		if (idxOver == -1) { // no item was right-clicked
+			ListView_SetItemState(hLv, -1, 0, LVIS_SELECTED); // deselect all
+		} else if (!hasCtrl && !hasShift) {
+			ListView_SetItemState(hLv, idxOver, LVIS_SELECTED | LVIS_FOCUSED,
+				LVIS_SELECTED | LVIS_FOCUSED); // if not yet
+		}
+		PostMessageW(hParent, WM_NEXTDLGCTL, // because a right-click won't set the focus by itself
+			reinterpret_cast<WPARAM>(hLv), MAKELPARAM(TRUE, 0));
+	} else { // fired by the context meny key or Shift+F10
+		const int idxFocus = ListView_GetNextItem(hLv, -1, LVNI_ALL | LVNI_FOCUSED);
+		if (idxFocus != -1 && ListView_IsItemVisible(hLv, idxFocus)) {
+			RECT rc{};
+			ListView_GetItemRect(hLv, idxFocus, &rc, LVIR_BOUNDS);
+			coords = {.x = rc.left + 16, .y = rc.top + (rc.bottom - rc.top) / 2};
+		} else { // no item is focused and visible
+			coords = {.x = 6, .y = 10}; // arbitrary coordinates
+		}
+	}
+
+	Menu{hMenu}.show_at_point(coords, hParent, hLv);
+}
+
+static LRESULT CALLBACK lv_subclass_proc(HWND hLv, UINT uMsg,
+	WPARAM wp, LPARAM lp, UINT_PTR idSubclass, DWORD_PTR refData)
+{
+	HMENU hMenu = reinterpret_cast<HMENU>(refData);
+
+	if (uMsg == WM_KEYDOWN && wp == 'A') {
+		const bool hasCtrl = GetKeyState(VK_CONTROL) & 0x8000;
+		if (hasCtrl) {
+			ListView_SetItemState(hLv, -1, LVIS_SELECTED, LVIS_SELECTED); // Ctrl+A will select all items
+		}
+	} else if (uMsg == WM_CONTEXTMENU && hMenu) { // right click, context menu key or Shift+F10
+		const bool hasCtrl = GetKeyState(VK_CONTROL) & 0x8000;
+		const bool hasShift = GetKeyState(VK_SHIFT) & 0x8000;
+		const POINT screenCoords{
+			.x = static_cast<short>(LOWORD(lp)),
+			.y = static_cast<short>(HIWORD(lp)),
+		};
+		lv_context_menu(hLv, hMenu, screenCoords, hasCtrl, hasShift);
+	} else if (uMsg == WM_GETDLGCODE) {
+		if (lp && wp == VK_RETURN) { // Enter key
+			const WORD ctrlId = static_cast<WORD>(GetDlgCtrlID(hLv));
+			NMLVKEYDOWN lvkd{
+				.hdr{
+					.hwndFrom = hLv,
+					.idFrom = ctrlId,
+					.code = LVN_KEYDOWN,
+				},
+				.wVKey = VK_RETURN,
+			};
+			SendMessageW(GetAncestor(hLv, GA_ROOT), WM_NOTIFY, ctrlId, reinterpret_cast<LPARAM>(&lvkd)); // forward to parent
+			return DefSubclassProc(hLv, WM_GETDLGCODE, wp, lp); // dlgcSystem
+		}
+	} else if (uMsg == WM_NOTIFY) {
+		auto pHdr = reinterpret_cast<NMHDR*>(lp); // note: not const!
+		if (pHdr->code >= HDN_GETDISPINFO && pHdr->code <= HDN_BEGINDRAG) { // all HDN messages
+			pHdr->idFrom = GetDlgCtrlID(hLv); // dangerous games: replace Header ID with ListView's, easier for DLGPROC
+			SendMessageW(GetAncestor(hLv, GA_ROOT), WM_NOTIFY, wp, lp); // simply forward to parent
+		}
+	} else if (uMsg == WM_NCDESTROY) {
+		RemoveWindowSubclass(hLv, lv_subclass_proc, idSubclass);
+	}
+	return DefSubclassProc(hLv, uMsg, wp, lp);
+}
+
+ListView& ListView::_raw_activate_mods(HMENU hMenu) {
+	static UINT idSubclass = 1;
+	DWORD_PTR param = reinterpret_cast<DWORD_PTR>(hMenu);
+	SetWindowSubclass(hwnd(), lv_subclass_proc, idSubclass++, param);
+	return *this;
+}
+
+ListView& ListView::_raw_set_image_list(const ImageList &il, DWORD lvsil) {
+#ifdef _DEBUG
+	if (!(GetWindowLongPtrW(hwnd(), GWL_STYLE) & LVS_SHAREIMAGELISTS)) [[unlikely]] {
+		MessageBoxW(parent().hwnd(), L"ListView doesn't have LVS_SHAREIMAGELISTS.", L"Bad list view.", MB_ICONERROR);
+	}
+#endif
+	ListView_SetImageList(hwnd(), il.himglist(), lvsil);
+	return *this;
+}
+
+ListView::Item ListView::_raw_item_find(StrView text, int col, bool caseInsensitive) const {
+	const size_t numItems = item_count();
+	const size_t numCols = col_count();
+
+	for (size_t i = 0; i < numItems; ++i) {
+		const Item itemI{*this, static_cast<int>(i)};
+		if (col >= 0) { // check only under a specific column
+			if (caseInsensitive) {
+				if (str::eq_i(text, itemI.text(col)))
+					return itemI;
+			} else {
+				if (text == itemI.text(col))
+					return itemI;
+			}
+		} else { // check under all cols
+			for (size_t c = 0; c < numCols; ++c) {
+				if (caseInsensitive) {
+					if (str::eq_i(text, itemI.text(static_cast<int>(c))))
+						return itemI;
+				} else {
+					if (text == itemI.text(static_cast<int>(c)))
+						return itemI;
+				}
+			}
+		}
+	}
+	return Item{*this, -1};
+}
+
+ListView& ListView::_set_lvs_ex(DWORD exStyle) {
+	ListView_SetExtendedListViewStyleEx(hwnd(), exStyle, exStyle);
 	return *this;
 }
 

@@ -94,7 +94,7 @@ namespace wd {
 			: _dirPath{dirPath.sv()}, _findPath{}, _cur{}, _pCur{nullptr}, _hFind{nullptr}, _wfd{} { }
 
 		[[nodiscard]] const Info* next();
-		[[nodiscard]] constexpr const Info* current() const { return _pCur; }
+		[[nodiscard]] constexpr const Info* current() const     { return _pCur; }
 		void reset();
 		[[nodiscard]] std::vector<std::wstring> to_vec();
 		[[nodiscard]] constexpr Iterator<DirIter, Info> begin() { return Iterator<DirIter, Info>{this}; }
@@ -115,7 +115,7 @@ namespace wd {
 			: _shallow{dirPath}, _pDeep{nullptr} { }
 
 		[[nodiscard]] const DirIter::Info* next();
-		[[nodiscard]] constexpr const DirIter::Info* current() const { return _pDeep ? _pDeep->current() : _shallow.current(); }
+		[[nodiscard]] constexpr const DirIter::Info* current() const         { return _pDeep ? _pDeep->current() : _shallow.current(); }
 		void reset();
 		[[nodiscard]] std::vector<std::wstring> to_vec();
 		[[nodiscard]] constexpr Iterator<DirIterDeep, DirIter::Info> begin() { return Iterator<DirIterDeep, DirIter::Info>{this}; }
