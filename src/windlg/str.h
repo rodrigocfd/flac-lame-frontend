@@ -140,6 +140,7 @@ namespace wd::str {
 		return buf;
 	}
 
+	std::wstring& capitalize(std::wstring &s);
 	[[nodiscard]] int cmp_i(StrView a, StrView b);
 	[[nodiscard]] bool ends_with_i(StrView s, std::initializer_list<StrView> suffixes);
 	[[nodiscard]] bool starts_with_i(StrView s, std::initializer_list<StrView> prefixes);

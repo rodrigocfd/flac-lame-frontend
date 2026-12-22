@@ -576,7 +576,7 @@ expected<void, DWORD> file::write(StrView filePath, span<const BYTE> src) {
 wstring& path::capitalize(wstring &filePath) {
 	GetLongPathNameW(filePath.c_str(), filePath.data(),
 		static_cast<DWORD>(filePath.length() + 1)); // assume wstring null terminator room
-	filePath[0] = str::to_upper(filePath[0]);
+	str::capitalize(filePath);
 	return filePath;
 }
 

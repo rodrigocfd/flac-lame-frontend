@@ -36,6 +36,11 @@ expected<void, HRESULT> CoString::alloc(const WCHAR *s) {
 }
 
 
+wstring& str::capitalize(wstring &s) {
+	s[0] = str::to_upper(s[0]);
+	return s;
+}
+
 int str::cmp_i(StrView a, StrView b) {
 	return lstrcmpiW(a.c_str(), b.c_str());
 }
