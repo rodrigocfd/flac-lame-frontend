@@ -116,9 +116,9 @@ DateTimePicker& DateTimePicker::set_time(const FILETIME &ft) {
 }
 
 
-vector<wstring> ListView::Col::selected_texts() const {
+vector<wstring> ListView::Col::sel_texts() const {
 	vector<wstring> texts{};
-	texts.reserve(owner().item_selected_count());
+	texts.reserve(owner().item_sel_count());
 
 	const HWND hLv = owner().hwnd();
 	int idx = -1;
@@ -293,6 +293,39 @@ const ListView::Item& ListView::Item::_raw_set_data(LPARAM value) const {
 }
 
 
+const ListView::Item* ListView::ItemIter::next() {
+	int idx = ListView_GetNextItem(_lv.hwnd(), _cur.index(), _flags);
+	_cur = Item{_lv, idx};
+	if (idx == -1) {
+		reset();
+	} else {
+		_pCur = &_cur;
+	}
+	return _pCur;
+}
+
+void ListView::ItemIter::reset() {
+	_cur = Item{_lv, -1};
+	_pCur = nullptr;
+}
+
+vector<ListView::Item> ListView::ItemIter::to_vec() {
+	vector<Item> items{};
+	if (_flags == LVNI_ALL || _flags == LVNI_PREVIOUS) { // all items
+		size_t num = _lv.item_count();
+		items.reserve(num);
+		for (size_t i = 0; i < num; ++i) // the indexes are simply sequential
+			items.emplace_back(_lv, static_cast<int>(i));
+	} else {
+		size_t num = (_flags & LVNI_SELECTED) ? _lv.item_sel_count() : 20; // arbitrary
+		items.reserve(num);
+		while (const Item *pItem = next())
+			items.emplace_back(*pItem);
+	}
+	return items;
+}
+
+
 static int raw_add_col(HWND hLv, StrView text, UINT width) {
 	LVCOLUMNW lvc{
 		.mask = LVCF_TEXT | LVCF_WIDTH,
@@ -341,7 +374,7 @@ ListView& ListView::item_remove_all() {
 	return *this;
 }
 
-ListView& ListView::item_remove_selected() {
+ListView& ListView::item_remove_sel() {
 	const HWND hLv = hwnd();
 	for (;;) {
 		const int idxFound = ListView_GetNextItem(hLv, -1, LVNI_ALL | LVNI_SELECTED);
@@ -352,7 +385,7 @@ ListView& ListView::item_remove_selected() {
 	return *this;
 }
 
-const ListView& ListView::item_select_all(bool doSelect) const {
+const ListView& ListView::item_sel_all(bool doSelect) const {
 	const HWND hLv = hwnd();
 	const bool isSingleSel = GetWindowLongPtrW(hLv, GWL_STYLE) & LVS_SINGLESEL;
 	if (!isSingleSel) [[likely]] {
@@ -361,21 +394,7 @@ const ListView& ListView::item_select_all(bool doSelect) const {
 	return *this;
 }
 
-vector<ListView::Item> ListView::item_selected() const {
-	vector<Item> items{};
-	items.reserve(item_selected_count());
-
-	const HWND hLv = hwnd();
-	int idx = -1;
-	for (;;) {
-		idx = ListView_GetNextItem(hLv, idx, LVNI_ALL | LVNI_SELECTED);
-		if (idx == -1) break;
-		items.emplace_back(item(idx));
-	}
-	return items;
-}
-
-size_t ListView::item_selected_count() const {
+size_t ListView::item_sel_count() const {
 	return ListView_GetSelectedCount(hwnd());
 }
 

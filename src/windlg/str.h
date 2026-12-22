@@ -66,15 +66,15 @@ namespace wd {
 		using iterator_concept = std::input_iterator_tag;
 		using value_type = T;
 		using difference_type = std::ptrdiff_t;
-		using pointer = T*;
-		using reference = T&;
+		using pointer = const T*;
+		using reference = const T&;
 
 		constexpr Iterator()         : _pOwner{nullptr} { }
 		explicit Iterator(C *pOwner) : _pOwner{pOwner}  { operator++(); }
 
-		[[nodiscard]] constexpr const T& operator*()  { return *_pOwner->current(); }
-		[[nodiscard]] constexpr const T* operator->() { return _pOwner->current(); }
-		void operator++(int)                          { ++(*this); }
+		[[nodiscard]] constexpr const T& operator*()  const { return *_pOwner->current(); }
+		[[nodiscard]] constexpr const T* operator->() const { return _pOwner->current(); }
+		void operator++(int)                                { ++(*this); }
 
 		Iterator& operator++() {
 			if (_pOwner) {

@@ -94,7 +94,7 @@ void DlgMain::on_size(WORD req, SIZE sz) {
 
 void DlgMain::on_init_menu_popup(HMENU hMenu) {
 	if (_mnuFiles.hmenu() == hMenu) [[likely]] {
-		_mnuFiles.enable_cmd(_lstFiles.item_selected_count() > 0, id::MNU_REMSELECTED);
+		_mnuFiles.enable_cmd(_lstFiles.item_sel_count() > 0, id::MNU_REMSELECTED);
 	}
 }
 

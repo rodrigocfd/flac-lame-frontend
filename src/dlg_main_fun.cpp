@@ -121,7 +121,7 @@ void DlgMain::menu_open_files() {
 }
 
 void DlgMain::menu_rem_selected() {
-	_lstFiles.item_remove_selected();
+	_lstFiles.item_remove_sel();
 	update_file_count();
 }
 
@@ -139,10 +139,9 @@ void DlgMain::rad_click() const {
 }
 
 void DlgMain::btn_run() {
-	vector<wstring> badFiles{};
-	size_t count = _lstFiles.item_count();
-	for (size_t i = 0; i < count; ++i) {
-		wstring filePath = _lstFiles.item(static_cast<int>(i)).text(0);
+	vector<wstring> badFiles{}; // check whether any of the filepaths became invalid
+	for (auto &&item : _lstFiles.item_iter()) {
+		wstring filePath = item.text(0);
 		if (!path::exists(filePath) || path::is_dir(filePath))
 			badFiles.emplace_back(filePath);
 	}

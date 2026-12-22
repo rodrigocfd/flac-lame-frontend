@@ -95,7 +95,7 @@ namespace wd::ui {
 			[[nodiscard]] constexpr int index() const             { return _index; }
 			[[nodiscard]] constexpr bool is_valid() const         { return _index >= 0; }
 			[[nodiscard]] constexpr const ListView& owner() const { return *_pLv; }
-			[[nodiscard]] std::vector<std::wstring> selected_texts() const;
+			[[nodiscard]] std::vector<std::wstring> sel_texts() const;
 			Col& set_align(Align align);
 			Col& set_arrow(Arrow arrow);
 			Col& set_width(UINT width);
@@ -151,6 +151,25 @@ namespace wd::ui {
 			int _index;
 		};
 
+		/// Iterates over items of the ListView.
+		class ItemIter final {
+		public:
+			constexpr ItemIter(const ListView &lv, WORD lvniFlags)
+				: _lv{lv}, _flags{lvniFlags}, _cur{lv, -1}, _pCur{nullptr} { }
+
+			[[nodiscard]] const Item* next();
+			[[nodiscard]] constexpr const Item* current() const      { return _pCur; }
+			void reset();
+			[[nodiscard]] std::vector<Item> to_vec();
+			[[nodiscard]] constexpr Iterator<ItemIter, Item> begin() { return Iterator<ItemIter, Item>{this}; }
+			[[nodiscard]] constexpr Iterator<ItemIter, Item> end()   { return Iterator<ItemIter, Item>{}; }
+		private:
+			const ListView &_lv;
+			WORD _flags;
+			Item _cur;
+			const Item *_pCur;
+		};
+
 		virtual ~ListView() = default;
 		constexpr ListView(const BaseDialog *pParent, WORD ctrlId)
 			: BaseNativeCtrl{pParent, ctrlId} { }
@@ -174,12 +193,15 @@ namespace wd::ui {
 		[[nodiscard]] Item item_find(StrView text, int col = -1) const   { return _raw_item_find(text, col, false); }
 		[[nodiscard]] Item item_find_i(StrView text, int col = -1) const { return _raw_item_find(text, col, true); }
 		[[nodiscard]] Item item_focused() const;
+		[[nodiscard]] constexpr ItemIter item_iter() const               { return ItemIter{*this, LVNI_ALL}; }
+		[[nodiscard]] constexpr ItemIter item_iter_rev() const           { return ItemIter{*this, LVNI_ALL | LVNI_PREVIOUS}; }
 		[[nodiscard]] Item item_last() const                             { return item(static_cast<int>(item_count()) - 1); }
 		ListView& item_remove_all();
-		ListView& item_remove_selected();
-		const ListView& item_select_all(bool doSelect) const;
-		[[nodiscard]] std::vector<Item> item_selected() const;
-		[[nodiscard]] size_t item_selected_count() const;
+		ListView& item_remove_sel();
+		const ListView& item_sel_all(bool doSelect) const;
+		[[nodiscard]] constexpr ItemIter item_sel_iter() const           { return ItemIter{*this, LVNI_SELECTED}; }
+		[[nodiscard]] constexpr ItemIter item_sel_iter_rev() const       { return ItemIter{*this, LVNI_SELECTED | LVNI_PREVIOUS}; }
+		[[nodiscard]] size_t item_sel_count() const;
 		ListView& item_sort(std::function<int(Item, Item)> cmpFun);
 
 		/// Possible options to sort a ListView column.
