@@ -1,6 +1,6 @@
 ﻿#pragma once
-#include "com.h"
 #include "ui_base.h"
+#include "sys.h"
 #include <CommCtrl.h>
 
 namespace wd::ui {

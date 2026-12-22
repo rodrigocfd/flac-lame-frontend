@@ -9,7 +9,6 @@
 /// WinDlg namespace.
 namespace wd { }
 
-#include "com.h"
 #include "str.h"
 #include "sys.h"
 #include "ui_base.h"
