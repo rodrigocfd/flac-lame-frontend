@@ -15,7 +15,7 @@ private:
 	void on_size(WORD req, SIZE sz) override;
 	void on_init_menu_popup(HMENU hMenu) override;
 	bool on_drag_enter(const std::vector<std::wstring> &files) override;
-	void on_drag_drop(const std::vector<std::wstring> &files) override;
+	void on_drag_drop(std::vector<std::wstring> &files) override;
 	bool on_command(WORD cmdId, WORD code) override;
 	bool on_notify(NMHDR &nm) override;
 
@@ -54,7 +54,7 @@ private:
 	wd::ui::ImageList    _imgList{}; // LST_FILES icons.
 	wd::ui::Layout       _layout{this, 18};
 	wd::ui::DropTarget   _dropTarget{};
-	POINT                 _szWndOrig{}; // In screen coords, will feed MINMAXINFO.
+	POINT                _szWndOrig{}; // In screen coords, will feed MINMAXINFO.
 
 	struct {
 		int col;

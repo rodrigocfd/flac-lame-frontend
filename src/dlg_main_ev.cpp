@@ -106,7 +106,7 @@ bool DlgMain::on_drag_enter(const vector<wstring> &files) {
 	return false;
 }
 
-void DlgMain::on_drag_drop(const vector<wstring> &files) {
+void DlgMain::on_drag_drop(vector<wstring> &files) {
 	for (auto &&file : files) {
 		if (path::is_dir(file)) {
 			for (auto &&subFile : wd::DirIter{file}) { // go only 1 level deep
