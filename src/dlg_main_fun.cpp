@@ -100,7 +100,7 @@ void DlgMain::save_ui_to_ini() const {
 
 	if (auto res = ini.save(); !res) [[unlikely]] {
 		ui::msg_err(this, L"INI saving failed",
-			str::fmt(L"INI saving failed:\n%s\n\n%s", ini.ini_path(), str::fmt_err(res.error(), true)) );
+			str::fmt(L"INI saving failed:\n%s\n\n%s", ini.ini_path(), str::fmt_err(res.error())) );
 	}
 }
 

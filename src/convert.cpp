@@ -17,14 +17,14 @@ static expected<void, wstring> exec_and_delete(wd::StrView cmdLine, wd::StrView 
 	if (auto res = wd::run_cmd_sync(cmdLine); !res) [[unlikely]] {
 		return unexpected{str::fmt(
 			L"CreateProcess failed:\n%s\n\n%s",
-			cmdLine, str::fmt_err(res.error(), true)) };
+			cmdLine, str::fmt_err(res.error())) };
 	}
 
 	if (delSrc) {
 		if (!DeleteFileW(srcFile.c_str())) [[unlikely]] {
 			return unexpected{str::fmt(
 				L"DeleteFile failed:\n%s\n\n%s",
-				srcFile, str::fmt_err(GetLastError(), true)) };
+				srcFile, str::fmt_err(GetLastError())) };
 		}
 	}
 	return {};
