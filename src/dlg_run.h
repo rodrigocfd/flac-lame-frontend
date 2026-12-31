@@ -23,7 +23,7 @@ public:
 
 	explicit DlgRun(Opts &&opts) : BaseDialog{id::DLG_RUN},
 			_opts{std::move(opts)}, _taskbar{},
-			_idxNextFile{0}, _numFilesDone{0}, _errorsMutex{}, _errors{}, _watch{} { }
+			_idxNextFile{0}, _numFilesDone{0}, _errorsMutex{}, _errors{}, _stopWatch{} { }
 
 private:
 	bool on_init_dialog() override;
@@ -40,5 +40,5 @@ private:
 	std::atomic<size_t> _idxNextFile, _numFilesDone;
 	std::mutex _errorsMutex;
 	std::vector<std::wstring> _errors;
-	wd::StopWatch _watch;
+	wd::StopWatch _stopWatch;
 };

@@ -166,7 +166,7 @@ void DlgMain::btn_run() {
 
 void DlgMain::lst_delete_item(const NMLISTVIEW &nmlv) const {
 	auto pInfo = _lstFiles.item(nmlv.iItem).data<ItemInfo*>();
-	std::unique_ptr<ItemInfo> pDummy{pInfo}; // free
+	delete pInfo; // free
 }
 
 void DlgMain::lst_header_click(const NMHEADERW &nmh) {
@@ -203,8 +203,8 @@ void DlgMain::add_file_to_list(wd::StrView filePath) {
 
 		ui::ListView::Item newItem = _lstFiles.item_add(filePath, ico);
 		newItem.set_text(1, strBytes);
-		auto pInfo = std::make_unique<ItemInfo>(*resSzBytes);
-		newItem.set_data(pInfo.release()); // freed in LVN_DELETEITEM
+		auto pInfo = new ItemInfo{*resSzBytes}; // freed in LVN_DELETEITEM
+		newItem.set_data(pInfo);
 	}
 }
 

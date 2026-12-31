@@ -9,14 +9,15 @@ namespace ui = wd::ui;
 
 bool DlgRun::on_init_dialog() {
 	if (auto res = _taskbar.co_create_instance(CLSID_TaskbarList); !res) [[unlikely]] {
-		ui::msg_err(this, L"Internal error", L"Failed to instantiate TaskbarList:\n" + res.error());
+		ui::msg_err(this, L"Internal error", L"Failed to instantiate TaskbarList:\n" + str::fmt_err(res.error()));
 		return false;
 	}
 	_taskbar->SetProgressState(GetWindow(hwnd(), GW_OWNER), TBPF_NORMAL);
 	_proStatus.set_range(0, _opts.files.size());
 	visual_progress(0);
+	enable_ctrls(false, {id::PRO_STATUS}); // so wait cursor works
 	set_wait_cursor(true);
-	_watch.restart();
+	_stopWatch.restart();
 
 	for (size_t i = 0; i < std::min(_opts.files.size(), _opts.numThreads); ++i) {
 		wd::run_new_thread([this]() -> void {
@@ -66,7 +67,7 @@ void DlgRun::next_file_async() {
 
 			if (_errors.empty()) [[likely]] {
 				ui::msg_ok(this, L"File(s) finished",
-					str::fmt(L"%u file(s) converted successfully in %s.", _opts.files.size(), _watch.ellapsed_fmt()));
+					str::fmt(L"%u file(s) converted successfully in %s.", _opts.files.size(), _stopWatch.ellapsed_fmt()));
 				_taskbar->SetProgressState(GetWindow(hwnd(), GW_OWNER), TBPF_NOPROGRESS);
 			} else [[unlikely]] {
 				_taskbar->SetProgressState(GetWindow(hwnd(), GW_OWNER), TBPF_ERROR);
@@ -76,7 +77,7 @@ void DlgRun::next_file_async() {
 				for (auto &&err : _errors)
 					longMsg.append(err);
 				ui::msg_ok(this, L"File(s) finished",
-					str::fmt(L"%u file(s) converted successfully in %s.", _opts.files.size(), _watch.ellapsed_fmt()));
+					str::fmt(L"%u file(s) converted successfully in %s.", _opts.files.size(), _stopWatch.ellapsed_fmt()));
 				_taskbar->SetProgressState(GetWindow(hwnd(), GW_OWNER), TBPF_NOPROGRESS);
 			}
 
